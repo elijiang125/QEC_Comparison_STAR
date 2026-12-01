@@ -42,44 +42,145 @@
 # Ref: Figure 19 of first paper "...due to its three post-selection cycles per attempt, copmared with two for the bicycle chain"
 # Ref 2: Section III.1 of first paper where "each TMR attempt requires only two syndrome extraction rounds..."
 
+import math
+from .hardware.models import nonnegative, probability
+from dataclasses import dataclass, field
+
+# the C(M) table: 
+BICYCLE_C = {1: 0.47, 2: 0.50, 3: 0.68, 4: 1.66, 5: 2.95, 6: 5.28, 7: 6.79}
+GAMMA = 0.93
+SURFACE_C3 = 0.79 # from C.4
+PAPER_ALLOWED_M = (1,3)
+
+def n_loc_bicycle(l: int, m: int) -> int:
+    # calculates 32lm + 13
+    if type(l) is not int or type(m) is not int or l < 1 or m < 1:
+        raise ValueError("l and m must be positive integers")
+    return 32 * l * m + 13
+
+def absolute_angle(theta: float) -> None:
+    nonnegative(theta, "theta")
+
+def error_rate(p: float) -> None:
+    probability(p, "p")
+    if p == 1:
+        raise ValueError("p must be less than 1")
+
+@dataclass(frozen=True)
 class InjectionModel:
-    name: str #??
-    allowed_M:tuple = (1,3)
+    name: str 
     C: dict[int, float]
-    n_loc: int
+    n_loc: int | None
     gamma: float
     se_cycles_per_attempt: int
+    k: int
+    allowed_M:tuple = (1,3)
+    def __post_init__(self): # use @dataclass
+        probability(self.gamma, "gamma")
+        if self.n_loc is not None and (type(self.n_loc) is not int or self.n_loc < 1):
+            raise ValueError("n_loc must be a positive integer or None")
+        if type(self.k) is not int or self.k < 1:
+            raise ValueError("k must be a positive integer")
+        missing = [M for M in self.allowed_M if M not in self.C]
+        if missing:
+            raise ValueError(f"no C(M) for allowed M = {missing}")
 
-    def theta_star(self, theta, M):
+    def partition(self, M: int) -> None:
+        if M not in self.allowed_M:
+            raise ValueError(f"M must be one of {self.allowed_M}, got {M!r}")
+
+    def locations(self) -> int:
+        if self.n_loc is None:
+            raise ValueError(f"{self.name}: n_loc is unknown, so the acceptance cannot be computed "
+                             "(the paper gives no N_loc for this architecture)")
+        return self.n_loc
+
+
+    
+    def theta_star(self, theta: float, M: int) -> float:
         # Let theta be a float representing the logical rotation gate, from 10^-3 to 10^1 radians for Trotter steps
 
         # theta_star: Float + Integer -> Float
         # returns physical angle per group
         # Ref: |tan(θ/2)| = tan(θ*/2)^M from Eq 12 Appendix C.1
+        absolute_angle(theta)
+        self.partition(M)
+        return 2 * math.atan(math.tan(theta / 2) ** (1 / M))
 
-    def p_tmr(self, theta, M):
+    def p_tmr(self, theta: float, M: int) -> float:
         # p_tmr: Float + Integer -> Float
         # calculates the probability of a successful TMR acceptance
-        # Ref: [sin^(2/M)(θ/2) + cos^(2/M)(θ/2)]^(-M) from Eq. 13 in Appendix C.1
+        # Ref: [sin^{2/M}(θ/2) + cos^{2/M}(θ/2)]^{-M} from Eq. 13 in Appendix C.1
+        absolute_angle(theta)
+        self.partition(M)
+        s, c = math.sin(theta / 2), math.cos(theta / 2)
+        return (s ** (2 / M) + c ** (2 / M)) ** (-M)
 
-    def infidelity(self, theta, M, p, f=0.0):
+    def infidelity(self, theta: float, M: int, p: float, f: float = 0.0) -> float:
         # Let p be a float, the physical error rate (10^-3) in paper
         # let f be a float, the fraction of physical errors that are "atom loss"; default to 0 as baseline, 0.7 is the optimal value
 
         # infidelity: Float + Integer + Float + Float -> Float
         # calculates the "magic state error" \epsilon per logical qubit
-        # Ref: C(M) * p *(1-f) * θ^(2(1-1/M)) from Eq. 16
-    def p_init(self, p, f=0.0):
-        # exp(-γ · n_loc · (1-f) · p)                 (C7)
-    def p_loss(self, p, f=0.0):
-        # exp(-f · n_loc · p)                         (C7)
-    def acceptance(self, theta, M, N, p, f=0.0):
-        # p_init · p_tmr^N · p_loss                   (C6)
-    def best_M(self, theta, p, f=0.0):
-        # the M in allowed_M with the lowest infidelity (C10)
+        # Ref: \epsilon = C(M) * p *(1-f) * θ^{2(1-1/M)} from Eq. 16 under "Closed-form factorization"
 
-def bicycle_model(l=4, m=7) -> InjectionModel
+        absolute_angle(theta)
+        self.partition(M)
+        error_rate(p)
+        probability(f, "f")
+        return self.C[M] * p * (1 - f) * theta ** (2 * (1 - 1 / M))
+    
+    def p_init(self, p: float, f: float = 0.0) -> float:
+
+        # p_init: Float + Float -> Float
+        # calculates probability of block preparation surviving
+        # Ref: exp(-\gamma * n_loc * (1-f) * p) on second paragraph of C.3.4
+
+        error_rate(p)
+        probability(f, "f")
+        return math.exp(-self.gamma * self.locations() * (1 - f) * p)
+
+    def p_loss(self, p: float, f: float = 0.0) -> float:
+
+        # p_loss: Float + Float -> Float
+        # calculates the probability of detecting a loss
+        # Ref: exp(-f * n_loc * p) on second paragraph of C.3.4
+
+        error_rate(p)
+        probability(f, "f")
+        return math.exp(-f * self.locations() * p)
+    def acceptance(self, theta: float, M: int, N: int, p: float, f: float = 0.0) -> float:
+        # Let N be an Integer, # of block's k logical qubits rotating at once
+        # each block adds a p_tmr
+
+        # accepance: Float + Integer + Integer + Float + Float -> Float
+        # calculates the probability that one attempt is kept
+        # Ref: s_total = p_init * p_tmr^N * p_loss  in Eq. 14 under "Closed-form factorization"  
+        
+        if type(N) is not int or not 1 <= N <= self.k:
+            raise ValueError(f"N must be an integer from 1 to k = {self.k}, got {N!r}")
+        return self.p_init(p, f) * self.p_tmr(theta, M) ** N * self.p_loss(p, f)
+    
+    def best_M(self, theta: float, p: float, f: float = 0.0) -> int:
+        # Float + Float -> Integer
+        # returns 1 or 3, depending on which infidelity value is lower
+        # Ref: Eq. 18 of C.3.1
+         return min(self.allowed_M, key=lambda M: self.infidelity(theta, M, p, f))
+
+
+def bicycle_model(l: int = 4, m: int = 7) -> InjectionModel:
     # C = {1: 0.47, 2: 0.50, 3: 0.68, ...}, n_loc = 32*l*m + 13
+    return InjectionModel(name=f"bicycle [[{2 * l * m},{2 * l},{'6' if m == 7 else '<=' + str(m)}]]",
+                          C=dict(BICYCLE_C), gamma=GAMMA, n_loc=n_loc_bicycle(l, m),
+                          se_cycles_per_attempt=2, k=2 * l)
 
-def surface_model() -> InjectionModel
-    # C = {3: 0.79} from Fig. 19a, 3 cycles per attempt
+def surface_model(n_loc: int | None = None, c1: float | None = None) -> InjectionModel:
+    # C = {3: 0.79} from Fig. 19a, 3 cycles per attempt, I'm gonna be honest I've got no clue what should be in here
+    C = {3: SURFACE_C3}
+    allowed = (3,)
+    if c1 is not None:
+        nonnegative(c1, "c1")
+        C[1] = c1
+        allowed = PAPER_ALLOWED_M
+    return InjectionModel(name="surface d=9", C=C, gamma=GAMMA, n_loc=n_loc,
+                          se_cycles_per_attempt=3, k=1, allowed_M=allowed)
