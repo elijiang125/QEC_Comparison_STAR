@@ -11,6 +11,7 @@ dependencies = ["numpy", "stim", "sinter", "ldpc"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+nonclifford = ["clifft>=0.14"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/qec_star"]

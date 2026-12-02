@@ -199,3 +199,7 @@ def test_best_M_does_not_depend_on_p_or_f(bicycle):
 def test_bad_inputs_raise(bicycle, call):
     with pytest.raises(ValueError):
         call(bicycle)
+
+
+# test phase 1 circuit woohoo!
+

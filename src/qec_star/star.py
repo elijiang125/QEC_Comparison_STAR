@@ -68,6 +68,7 @@ def error_rate(p: float) -> None:
 
 @dataclass(frozen=True)
 class InjectionModel:
+    # rotate each chosen logical qubit by theta_j, split into M groups of angle theta*/logical qubit
     name: str 
     C: dict[int, float]
     n_loc: int | None
@@ -162,7 +163,7 @@ class InjectionModel:
         return self.p_init(p, f) * self.p_tmr(theta, M) ** N * self.p_loss(p, f)
     
     def best_M(self, theta: float, p: float, f: float = 0.0) -> int:
-        # Float + Float -> Integer
+        # best_M: Float + Float -> Integer
         # returns 1 or 3, depending on which infidelity value is lower
         # Ref: Eq. 18 of C.3.1
          return min(self.allowed_M, key=lambda M: self.infidelity(theta, M, p, f))
@@ -184,3 +185,16 @@ def surface_model(n_loc: int | None = None, c1: float | None = None) -> Injectio
         allowed = PAPER_ALLOWED_M
     return InjectionModel(name="surface d=9", C=C, gamma=GAMMA, n_loc=n_loc,
                           se_cycles_per_attempt=3, k=1, allowed_M=allowed)
+
+#def main():
+    # PHASE 1: Parallel TMR resource-state preparation
+    # - H on all ket 0s for n/k qubits
+    # - syndrome extraction for Pauli-X correction
+    # - TMR (use InjectionModel class, note that it's only one injection attempt)
+    # - syndrome extraction for Pauli-X & Pauli-Z
+    # - post-selecting: on s_{xz} = 0 (pretend there's an arrow on top)
+    #   - so let's say that s_{xz} = 0. IF true -> the attempt is thrown away and repeated on the same angle
+
+    # PHASE 2: 
+    
+    # okay let's pause on this real quick
