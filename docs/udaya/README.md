@@ -50,7 +50,7 @@ editable parameters; it needs `jupyter`.
 | `src/qec_star/hardware/experiments.py` | fixed-shot runner, statistics, provenance, low-weight fault check |
 | `src/qec_star/hardware/figures.py` | figures from recorded data |
 | `tests/test_udaya_*.py` | 222 tests, 76 of them on the team's surface circuit |
-| `src/qec_star/surface.py`, `tests/test_surface.py` | the surface-code owner's baseline, unchanged |
+| `src/qec_star/qec_codes/surface.py`, `tests/test_surface.py` | the surface-code owner's baseline, unchanged |
 | `results/udaya/` | raw sampling records and a README describing them |
 | `docs/udaya/figures/` | six figures and `analytic.json` |
 | `docs/udaya/hardware_models.ipynb` | executed demonstration notebook |
