@@ -50,6 +50,8 @@ from dataclasses import dataclass, field
 BICYCLE_C = {1: 0.47, 2: 0.50, 3: 0.68, 4: 1.66, 5: 2.95, 6: 5.28, 7: 6.79}
 GAMMA = 0.93
 SURFACE_C3 = 0.79 # from C.4
+SURFACE_GAMMA = 5.0 # from C.4, surface code only
+SURFACE_CYCLES = 3 # one Z-only round before the rotation, two full rounds after (C.4)
 PAPER_ALLOWED_M = (1,3)
 
 def n_loc_bicycle(l: int, m: int) -> int:
@@ -77,7 +79,9 @@ class InjectionModel:
     k: int
     allowed_M:tuple = (1,3)
     def __post_init__(self): # use @dataclass
-        probability(self.gamma, "gamma")
+        # gamma is a fraction (0.93) for the bicycle chain, but Appendix C.4 fits gamma = 5.0
+        # for the surface code with N_loc = 3 d^2, so it only has to be nonnegative
+        nonnegative(self.gamma, "gamma")
         if self.n_loc is not None and (type(self.n_loc) is not int or self.n_loc < 1):
             raise ValueError("n_loc must be a positive integer or None")
         if type(self.k) is not int or self.k < 1:
@@ -175,16 +179,23 @@ def bicycle_model(l: int = 4, m: int = 7) -> InjectionModel:
                           C=dict(BICYCLE_C), gamma=GAMMA, n_loc=n_loc_bicycle(l, m),
                           se_cycles_per_attempt=2, k=2 * l)
 
-def surface_model(n_loc: int | None = None, c1: float | None = None) -> InjectionModel:
-    # C = {3: 0.79} from Fig. 19a, 3 cycles per attempt, I'm gonna be honest I've got no clue what should be in here
+def surface_model(n_loc: int | None = None, c1: float | None = None, d: int = 9) -> InjectionModel:
+    # C = {3: 0.79} from Fig. 19a, 3 cycles per attempt
+    # Appendix C.4: gamma = 5.0 and N_loc = N_cyc * d^2 with N_cyc = 3, so d = 9 gives
+    # N_loc = 243 and p_init ~ 0.29 at p = 1e-3. The paper gives no C(1) for the surface code,
+    # so M = 1 is only allowed if c1 is passed in. Simulated check: surface_star.py
+    if type(d) is not int or d < 3 or d % 2 == 0:
+        raise ValueError("d must be an odd integer >= 3")
     C = {3: SURFACE_C3}
     allowed = (3,)
     if c1 is not None:
         nonnegative(c1, "c1")
         C[1] = c1
         allowed = PAPER_ALLOWED_M
-    return InjectionModel(name="surface d=9", C=C, gamma=GAMMA, n_loc=n_loc,
-                          se_cycles_per_attempt=3, k=1, allowed_M=allowed)
+    if n_loc is None:
+        n_loc = SURFACE_CYCLES * d * d
+    return InjectionModel(name=f"surface d={d}", C=C, gamma=SURFACE_GAMMA, n_loc=n_loc,
+                          se_cycles_per_attempt=SURFACE_CYCLES, k=1, allowed_M=allowed)
 
 #def main():
     # PHASE 1: Parallel TMR resource-state preparation
