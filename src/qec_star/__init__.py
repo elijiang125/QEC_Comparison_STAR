@@ -5,8 +5,9 @@ Layout
 gf2.py        : linear algebra over GF(2) (bits, with XOR as addition), shared by all.
 qec_codes/    : the two codes compared. codes, layout, circuits (bicycle chain)
                 and surface (rotated surface code baseline).
-magic_states/ : STAR layer. star (injection model) and
-                resource_state_preparation (Fig. 11 of App. C).
+magic_states/ : STAR layer. star (injection model), resource-state preparation
+                for both codes (Fig. 11), the Fig. 10 fidelity estimators, readout
+                decoders, the RUS gate model (rus) and the sweep/figure scripts.
 hardware/     : noise, timing, scenarios and resource accounting.
 simulation/   : simulate, the noisy memory sweeps for both codes.
 

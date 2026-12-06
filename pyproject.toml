@@ -5,13 +5,16 @@ build-backend = "hatchling.build"
 [project]
 name = "qec_star"
 version = "0.1.0"
-description = "Replicating QuEra's STAR architecture paper (bicycle-chain codes, GF(2) tools)."
+description = "Surface code vs bicycle-chain qLDPC codes on the STAR architecture (replicating arXiv:2606.25011)."
 requires-python = ">=3.12"
-dependencies = ["numpy", "stim", "sinter", "ldpc"]
+dependencies = ["numpy", "scipy", "stim", "sinter", "ldpc", "pymatching"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
-nonclifford = ["clifft>=0.14"]
+nonclifford = ["clifft>=0.14"]   # magic-state circuits (R_PAULI rotations)
+plots = ["matplotlib"]          # figure scripts
+tesseract = ["tesseract-decoder"]  # hardware/ validation runs
+all = ["pytest", "clifft>=0.14", "matplotlib", "tesseract-decoder"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/qec_star"]
