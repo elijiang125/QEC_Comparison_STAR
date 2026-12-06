@@ -79,3 +79,11 @@ def test_decoder_removes_correctable_errors():
 def test_bad_inputs_raise(call):
     with pytest.raises(ValueError):
         call()
+
+
+def test_any_logical_counts():
+    # with N = 1 the any-logical counts are the per-logical ones; with N = 2 the all-kept branch is ~1/4
+    one = fe.estimate_infidelity(3, 7, 1e-3, math.pi / 4, 1, (0,), shots=SHOTS, seed=SEED, decode=False)
+    assert (one.kept_all, one.errors_any) == (one.kept[0], one.errors[0])
+    two = fe.estimate_infidelity(3, 7, 0.0, 0.3, 1, (0, 4), shots=SHOTS, seed=SEED)
+    assert two.errors_any == 0 and two.kept_all / two.accepted == pytest.approx(0.25, abs=0.04)

@@ -51,6 +51,8 @@ class FidelityEstimate:
     accepted: int       # shots that passed the Figure 11 post-selection
     kept: tuple         # accepted shots with Z_L = +1 (the cancel branch)
     errors: tuple       # kept shots with X_L = -1
+    kept_all: int = 0   # accepted shots with Z_L = +1 on every rotated logical
+    errors_any: int = 0 # of those, shots with X_L = -1 on at least one rotated logical
 
     @property
     def acceptance(self) -> float:
@@ -61,6 +63,11 @@ class FidelityEstimate:
     def infidelity(self) -> tuple:
         """eps per rotated logical: compare with Eq. C8."""
         return tuple(e / k if k else float("nan") for e, k in zip(self.errors, self.kept))
+
+    @property
+    def infidelity_any(self) -> float:
+        """eps_any: chance that at least one rotated logical is wrong (Eq. C8, Fig. 13)."""
+        return self.errors_any / self.kept_all if self.kept_all else float("nan")
 
 
 def _shift(text: str, offset: int) -> str:
@@ -165,6 +172,8 @@ def estimate_infidelity(l: int, m: int, p: float, theta: float, M: int = 3, logi
     z_flip = (z_b @ rows.T % 2).astype(bool)      # Z_L = -1, one column per logical
     x_flip = (x_a @ rows.T % 2).astype(bool)      # X_L = -1
     kept = ~z_flip
+    kept_all = kept.all(axis=1)
     return FidelityEstimate(logicals=logicals, shots=result.total_shots, accepted=result.passed_shots,
                             kept=tuple(int(k) for k in kept.sum(axis=0)),
-                            errors=tuple(int(e) for e in (kept & x_flip).sum(axis=0)))
+                            errors=tuple(int(e) for e in (kept & x_flip).sum(axis=0)),
+                            kept_all=int(kept_all.sum()), errors_any=int((kept_all & x_flip.any(axis=1)).sum()))
