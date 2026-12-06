@@ -15,9 +15,10 @@ For each rotated logical j:
     eps_j = (shots with Z_L = +1 and X_L = -1) / (shots with Z_L = +1)
 
 Decoding. The paper decodes the final Z and X readouts jointly with a
-most-likely-error decoder (Gurobi). Here each readout is decoded on its own
-with BP+OSD on the check matrix H (the code is self-dual, so H is used for
-both). decode=False gives the raw, undecoded estimate.
+most-likely-error decoder (Gurobi). decoder= picks one from decoders.py:
+"bposd" (default, each readout on its own), "mle" (exact, each on its own)
+or "mle_joint" (exact, both together, as the paper). The code is self-dual,
+so H checks both readouts. decode=False gives the raw, undecoded estimate.
 
 Circuit language: the same Stim text plus R_PAULI lines that
 resource_state_preparation.py uses, sampled with Clifft.
@@ -35,10 +36,9 @@ import re
 from dataclasses import dataclass
 
 import numpy as np
-from ldpc import BpOsdDecoder
-
 from ..qec_codes.codes import bicycle_chain_matrix, row_slice_logicals
 from ..qec_codes.layout import Layout
+from .decoders import decode_readout
 from .noisy_tmr import add_projection_noise, add_tmr_noise
 from .resource_state_preparation import _logicals, _run_clifft, _shots, prep_circuit_text
 
@@ -132,28 +132,11 @@ def estimator_circuit_text(l: int, m: int, p: float = 0.0, theta: float = 0.0, M
     return "\n".join([block_a, *block_b, *readout])
 
 
-def _decoder(l: int, m: int, p: float):
-    """BP+OSD on H that returns a correction per syndrome, cached because most syndromes repeat."""
-    H = bicycle_chain_matrix(l, m)
-    bp = BpOsdDecoder(H, error_rate=max(p, 1e-3), max_iter=100, bp_method="minimum_sum",
-                      osd_method="osd_cs", osd_order=7)
-    cache = {}
-
-    def correct(bits: np.ndarray) -> np.ndarray:
-        syndrome = H @ bits % 2
-        if not syndrome.any():
-            return bits
-        key = syndrome.tobytes()
-        if key not in cache:
-            cache[key] = bp.decode(syndrome).astype(np.uint8)
-        return bits ^ cache[key]
-    return correct
-
 
 def estimate_infidelity(l: int, m: int, p: float, theta: float, M: int = 3, logicals=(0,),
                         shots: int = 100_000, seed: int | None = None, idle: float = 0.0,
                         decode: bool = True, tmr_noise: bool = False,
-                        projection_noise: bool = False) -> FidelityEstimate:
+                        projection_noise: bool = False, decoder: str = "bposd") -> FidelityEstimate:
     """Run the Figure 10 estimator and count, per rotated logical, the cancel-branch X_L flips."""
     _shots(shots)
     logicals = _logicals(l, logicals)
@@ -163,10 +146,9 @@ def estimate_infidelity(l: int, m: int, p: float, theta: float, M: int = 3, logi
     records = np.asarray(result.measurements, dtype=np.uint8)
     z_b, x_a = records[:, -2 * n:-n], records[:, -n:]
 
-    if decode and len(records):
-        correct = _decoder(l, m, p)
-        z_b = np.array([correct(row) for row in z_b])
-        x_a = np.array([correct(row) for row in x_a])
+    if decode:
+        H = bicycle_chain_matrix(l, m)
+        z_b, x_a = decode_readout(z_b, x_a, H, H, p, decoder)
 
     rows = row_slice_logicals(l, m)[list(logicals)]
     z_flip = (z_b @ rows.T % 2).astype(bool)      # Z_L = -1, one column per logical

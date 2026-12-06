@@ -16,9 +16,9 @@ rewrites each group rotation as the noisy CNOT ladder of noisy_tmr.py, and
 projection_noise=True adds DEPOLARIZE1(p) on the d^2 data qubits after the
 X correction: the same two additions the bicycle-chain runs use.
 
-Decoding. The X readout of A is decoded with Hx (it sees Z errors) and the Z
-readout of B with Hz (it sees X errors that the CNOT copied over from A),
-with BP+OSD as in fidelity_estimator.py.
+Decoding. The X readout of A is checked by Hx (it sees Z errors) and the Z
+readout of B by Hz (it sees X errors that the CNOT copied over from A).
+decoder= picks one from decoders.py, as in fidelity_estimator.py.
 
 Sign and even M. The kept state is cos^M |+>_L + (-i)^M sin^M |->_L, i.e.
 Rz(s theta)|+>_L with s = (-1)^floor(M/2) for odd M. For even M the second
@@ -28,9 +28,9 @@ removed by one noiseless exp(+i pi/4 X_L) on block A before the CNOT.
 import math
 
 import numpy as np
-from ldpc import BpOsdDecoder
 
 from ..qec_codes import surface as sc
+from .decoders import decode_readout
 from .fidelity_estimator import FidelityEstimate, _shift, _sign
 from .noisy_tmr import add_tmr_noise, depolarize_after_correction
 from .resource_state_preparation import _run_clifft, _shots
@@ -71,26 +71,11 @@ def estimator_circuit_text(d: int, p: float = 0.0, theta: float = 0.0, M: int = 
     return "\n".join([block_a, *block_b, *readout])
 
 
-def _decoder(H: np.ndarray, p: float):
-    """BP+OSD on H, returning the corrected bits; cached because most syndromes repeat."""
-    bp = BpOsdDecoder(H, error_rate=max(p, 1e-3), max_iter=100, bp_method="minimum_sum",
-                      osd_method="osd_cs", osd_order=7)
-    cache = {}
-
-    def correct(bits: np.ndarray) -> np.ndarray:
-        syndrome = H @ bits % 2
-        if not syndrome.any():
-            return bits
-        key = syndrome.tobytes()
-        if key not in cache:
-            cache[key] = bp.decode(syndrome).astype(np.uint8)
-        return bits ^ cache[key]
-    return correct
-
 
 def estimate_infidelity(d: int, p: float, theta: float, M: int = 3, shots: int = 100_000,
                         seed: int | None = None, idle: float = 0.0, decode: bool = True,
-                        tmr_noise: bool = False, projection_noise: bool = False) -> FidelityEstimate:
+                        tmr_noise: bool = False, projection_noise: bool = False,
+                        decoder: str = "bposd") -> FidelityEstimate:
     """Run the surface-code Figure 10 estimator (one logical, index 0)."""
     _shots(shots)
     n = sc.num_data(d)
@@ -99,11 +84,9 @@ def estimate_infidelity(d: int, p: float, theta: float, M: int = 3, shots: int =
     records = np.asarray(result.measurements, dtype=np.uint8)
     z_b, x_a = records[:, -2 * n:-n], records[:, -n:]
 
-    if decode and len(records):
+    if decode:
         Hx, Hz = sc.rotated_surface_code(d)
-        fix_z, fix_x = _decoder(Hz, p), _decoder(Hx, p)
-        z_b = np.array([fix_z(row) for row in z_b])
-        x_a = np.array([fix_x(row) for row in x_a])
+        z_b, x_a = decode_readout(z_b, x_a, Hz, Hx, p, decoder)
 
     Lx, Lz = sc.logicals(d)
     kept = (z_b @ Lz % 2) == 0
