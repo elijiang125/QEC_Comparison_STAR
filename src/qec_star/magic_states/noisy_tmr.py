@@ -61,11 +61,16 @@ def add_tmr_noise(text: str, p: float) -> str:
 
 def add_projection_noise(text: str, l: int, m: int, p: float) -> str:
     """Add DEPOLARIZE1(p) on all 2lm data qubits right after the X correction (the codespace projection)."""
+    return depolarize_after_correction(text, 2 * l * m, p)
+
+
+def depolarize_after_correction(text: str, n_data: int, p: float) -> str:
+    """Add DEPOLARIZE1(p) on data qubits 0..n_data-1 after the last classically controlled X (CX rec[...])."""
     lines = text.splitlines()
     fix = [i for i, s in enumerate(lines) if s.startswith("CX rec[")]
     if not p or not fix:
         return text
-    noise = f"DEPOLARIZE1({p!r}) " + " ".join(str(q) for q in range(2 * l * m))
+    noise = f"DEPOLARIZE1({p!r}) " + " ".join(str(q) for q in range(n_data))
     return "\n".join(lines[:fix[-1] + 1] + [noise] + lines[fix[-1] + 1:])
 
 
