@@ -1,5 +1,9 @@
 # Building STAR
 
+[Live presentation](https://app.udsy.com/building-star/) · [Live PDF](https://app.udsy.com/building-star/Building_STAR.pdf)
+
+Push presentation edits to the team’s `slide` branch. The **Publish STAR slides** GitHub Actions workflow rebuilds the deck and publishes it to GitHub Pages. The [deployed revision](https://app.udsy.com/building-star/revision.txt) identifies the source commit. Refresh an open presentation after deployment to load the updated version.
+
 Open [Building_STAR.html](Building_STAR.html) in a browser to present. This single file includes the figures, fonts, animations and speaker notes and works offline. The links in the notes point to the underlying project files and primary paper. The editable version starts at [index.html](index.html).
 
 Use ← and → to navigate, **F** for fullscreen, **I** for the index, **N** for notes, and **M** to pause motion. The first view respects the device’s reduced-motion preference. On a phone, swipe horizontally or use the arrows. **Replay** restarts the figure on the current slide.

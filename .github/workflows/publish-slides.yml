@@ -1,0 +1,89 @@
+name: Publish STAR slides
+
+on:
+  push:
+    branches: [slide]
+    paths:
+      - 'presentation/**'
+      - 'docs/**'
+      - '.github/workflows/publish-slides.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: building-star-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build the deck and PDF
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          mkdir -p public
+          python -m venv "$RUNNER_TEMP/slide-tools"
+          source "$RUNNER_TEMP/slide-tools/bin/activate"
+          pip install --quiet latex2mathml==3.81.1 playwright
+          if ! command -v pdfunite >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y poppler-utils
+          fi
+
+          # A direct edit to a standalone export can also be published.
+          # Editable slide sources take precedence when changed in the same push.
+          changed() {
+            git rev-parse --verify --quiet "$BEFORE^{commit}" >/dev/null &&
+              ! git diff --quiet "$BEFORE" HEAD -- "$@"
+          }
+          if changed presentation/equations.txt; then
+            python presentation/render_math.py
+          fi
+          if changed presentation/Building_STAR.html && ! changed presentation ':!presentation/Building_STAR.*' ':!presentation/README.md' docs; then
+            echo 'Publishing the edited standalone HTML'
+          else
+            python presentation/package.py
+          fi
+          if ! changed presentation/Building_STAR.pdf || ! git diff --quiet -- presentation/Building_STAR.html; then
+            python presentation/export_pdf.py
+          fi
+          cp presentation/Building_STAR.html public/index.html
+          cp presentation/Building_STAR.pdf public/Building_STAR.pdf
+          cp -R presentation/assets public/assets
+          printf '%s\n' "$GITHUB_SHA" > public/revision.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: public/
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the Pages repository
+        uses: actions/checkout@v4
+        with:
+          repository: udsy19/building-star
+          ref: main
+          ssh-key: ${{ secrets.BUILDING_STAR_PAGES_DEPLOY_KEY }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: ${{ runner.temp }}/built-site
+      - name: Publish the verified build
+        run: |
+          set -euo pipefail
+          rsync -a --delete "$RUNNER_TEMP/built-site/assets/" assets/
+          cp "$RUNNER_TEMP/built-site/"{index.html,Building_STAR.pdf,revision.txt} .
+          touch .nojekyll
+          git add -- .nojekyll index.html Building_STAR.pdf revision.txt assets
+          git -c user.name='STAR slides publisher' -c user.email='github-actions[bot]@users.noreply.github.com' commit -m "Publish team slide revision ${GITHUB_SHA:0:8}"
+          git push origin HEAD:main
