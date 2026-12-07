@@ -119,3 +119,24 @@ body:not(.still) .kept-track{transform-origin:left;animation:survive 1.4s var(--
 .eq-pair{display:flex;align-items:center;justify-content:space-evenly;gap:2cqw}.eq-pair .formula{font-size:clamp(18px,2.05cqw,37px)}
 [data-scene=compile] .reading .formula{font-size:clamp(16px,1.56cqw,31px)}
 @media(max-width:760px) and (orientation:portrait){.eq-pair{flex-direction:column;align-items:stretch;gap:0}.eq-pair .formula{font-size:18px}}
+.page-foot .caption a{text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px}
+.page-foot .caption b{font-weight:600}
+.spec-tables{display:grid;grid-template-columns:1fr 1fr;gap:3cqw}
+.spec-tables td,.spec-tables th,.data-sheet td,.data-sheet tbody th{font-size:clamp(16px,min(2cqw,3.7cqh),34px);padding:.85cqh .65cqw}
+.spec-tables thead th,.reading thead th{font-size:clamp(10px,1.03cqw,17px)}
+.reading td,.reading tbody th{font-size:clamp(16px,min(1.7cqw,3.2cqh),28px);padding:.7cqh .6cqw}
+[data-scene=curves] .plot-wrap,[data-scene=costCurve] .plot-wrap,[data-scene=encoding] .plot-wrap{height:100%}
+[data-scene=opening] .reading h2{font-size:clamp(25px,2.7cqw,48px)}[data-scene=opening] .reading p{font-size:clamp(18px,1.7cqw,32px)}
+[data-scene=conclusions] .data-sheet{max-width:none}
+@media(max-width:760px) and (orientation:portrait){
+ .spec-tables{grid-template-columns:1fr}
+ .spec-tables th,.spec-tables td,.data-sheet td,.data-sheet tbody th{font-size:16px}
+ [data-scene=curves] .plot-wrap,[data-scene=costCurve] .plot-wrap,[data-scene=encoding] .plot-wrap{height:auto;min-height:200px}
+ .data-sheet{overflow-x:auto}.data-sheet thead th{font-size:10px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ [data-scene=opening] .reading p{font-size:15px}
+ [data-scene=opening] .reading h2{font-size:20px}
+ [data-scene=allocation] .register-grid{display:none}
+ [data-scene=conclusions] .data-sheet td,[data-scene=conclusions] .data-sheet th{padding-block:2px;font-size:14px}
+}

@@ -1,5 +1,8 @@
 """Refresh the presentation plots and bicycle checkpoint from this checkout."""
+import hashlib
 import json
+import math
+import subprocess
 from datetime import datetime
 from pathlib import Path
 
@@ -10,6 +13,8 @@ from matplotlib.font_manager import FontProperties
 from matplotlib.ticker import FuncFormatter
 from qec_star.magic_states.end_to_end import bicycle_architecture, surface_architecture, sweep
 from qec_star.simulation.simulate import load
+from qec_star.hardware.experiments import wilson_interval
+from scipy.stats import chi2
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -33,7 +38,10 @@ def axes(xlabel, ylabel):
 
 def save(fig, ax, name):
     ax.legend(frameon=False, prop=SERIF)
-    fig.savefig(HERE / "assets" / name, format="svg", transparent=True)
+    path = HERE / "assets" / name
+    with matplotlib.rc_context({"svg.hashsalt": "star-talk"}):
+        fig.savefig(path, format="svg", transparent=True, metadata={"Date": None})
+    path.write_text("\n".join(line.rstrip() for line in path.read_text().splitlines())+"\n")
     plt.close(fig)
 
 def memory_plot():
@@ -66,17 +74,56 @@ def factory_plot():
     ax.yaxis.set_major_formatter(FuncFormatter(lambda y,_: f"{y:g}"))
     save(fig, ax, "factory-sweep.svg")
 
-def snapshot():
-    source = ROOT / "results/memory/bicycle.csv"
-    if source.is_file():
-        points = load([source])
-        if len(points) == 4:
-            record = dict(stamp=datetime.now().astimezone().strftime("%d %b %Y · %H:%M %Z"),
-                          complete=all(r.errors>=20 or r.shots>=1000000 for r in points),
-                          rows=[[r.basis,f"{100*r.p:.2f}%",r.errors,r.shots] for r in points])
-            (HERE / "checkpoint.js").write_text("const checkpoint = "+json.dumps(record, indent=2)+";\n")
+def fidelity_plot():
+    raw = ROOT / "results/magic_states/decoders.jsonl"
+    records = {(r["code"],r["M"],r["p"],r["frac"]):r
+               for r in map(json.loads,raw.read_text().splitlines())}.values()
+    fig, ax = axes("Rotation angle θ / π", "Conditional resource-state infidelity")
+    summaries = {}
+    for code, color, marker in (("bicycle", INK, "o"), ("surface", "#995124", "s")):
+        rows = sorted((r for r in records if r["M"] == 3 and r["code"] == code), key=lambda r:r["frac"])
+        x = [r["frac"] for r in rows]
+        counts = [(r["errors_mle_joint"], r["kept_mle_joint"]) for r in rows]
+        y = [e/n for e,n in counts]
+        bounds = [wilson_interval(e,n) for e,n in counts]
+        errors = [[v-lo for v,(lo,hi) in zip(y,bounds)], [hi-v for v,(lo,hi) in zip(y,bounds)]]
+        events = sum(e for e,n in counts)
+        # Same fixed-exponent fit as decoder_comparison.fit_C for M = 3.
+        exposure = sum(r["kept_mle_joint"]*r["p"]*(math.pi*r["frac"])**(4/3) for r in rows)
+        coefficient = events / exposure
+        # Conditional Poisson count interval with fixed exponent and retained exposures.
+        interval = chi2.ppf([0.025,0.975], [2*events,2*(events+1)])/(2*exposure)
+        summaries[code] = [round(coefficient,2), *[round(v,2) for v in interval]]
+        ax.errorbar(x,y,yerr=errors,fmt=marker,capsize=3,color=color,label=code.capitalize())
+        ax.plot(x,[coefficient*.001*(math.pi*v)**(4/3) for v in x],color=color,linewidth=1.2)
+    ax.set_xscale("log",base=2)
+    ax.set_yscale("log")
+    ax.set_xticks(x, [f"1/{round(1/v)}" for v in x])
+    save(fig,ax,"joint-fidelity.svg")
+    return summaries
+
+
+def snapshot(fits):
+    source = max((HERE/"data").glob("bicycle-*.csv"))
+    points = load([source])
+    expected = {(b,p) for b in ("X","Z") for p in (.0018,.0032)}
+    assert len(points)==4 and {(r.basis,r.p) for r in points} == expected
+    assert all(r.k==6 and r.rounds==18 and r.decoder=="tesseract_beam5" for r in points)
+    filename = source.relative_to(ROOT).as_posix()
+    revision = subprocess.check_output(["git","log","-1","--format=%H","--",filename],cwd=ROOT,text=True).strip()
+    committed = subprocess.check_output(["git","show",f"{revision}:{filename}"],cwd=ROOT)
+    if committed != source.read_bytes():
+        raise ValueError("Commit the raw snapshot before generating its permalink")
+    capture = datetime.strptime(source.stem.removeprefix("bicycle-"),"%Y%m%dT%H%M%S%z")
+    record = dict(stamp=capture.strftime("%d %b %Y · %H:%M UTC%z"),
+                  source=f"https://github.com/elijiang125/QEC_Comparison_STAR/blob/{revision}/{filename}",
+                  sha256=hashlib.sha256(committed).hexdigest(), fits=fits,
+                  complete=all(r.errors>=20 or r.shots>=1000000 for r in points),
+                  rows=[[r.basis,f"{100*r.p:.2f}%",r.errors,r.shots,r.per_round,*r.per_round_interval] for r in points])
+    (HERE/"checkpoint.js").write_text("const checkpoint = "+json.dumps(record,indent=2)+";\n")
+
 
 if __name__ == "__main__":
     memory_plot()
     factory_plot()
-    snapshot()
+    snapshot(fidelity_plot())

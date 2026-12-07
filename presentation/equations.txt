@@ -26,3 +26,8 @@ measured | \frac{131}{4{,}713{,}540\times1\times21}\approx1.32\times10^{-6}
 bound | p_U=\frac{1.96^2}{6{,}000+1.96^2}\approx6.40\times10^{-4}
 model | \varepsilon_{\mathrm{gate}}=1-(1-\varepsilon_{R_Z})(1-\varepsilon_{\mathrm{Cliff}})
 bound_rate | \frac{p_U}{6\times18}\approx5.92\times10^{-6}
+
+alloc_s | A_{\rm surface}(L)=161L
+alloc_b | A_{\rm bicycle}(L)=112\left\lceil L/8\right\rceil
+system_b | 2\times2\times(448+28)=1{,}904
+system_s | 2\times(64\times81+81)=10{,}530

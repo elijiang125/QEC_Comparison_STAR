@@ -6,29 +6,45 @@ Use ← and → to navigate, **F** for fullscreen, **I** for the index, **N** fo
 
 ## Speaking order
 
-| Slides | Speaker | Subject |
-|---|---|---|
-| 1–6 | Harman | Why the bicycle chain fits the Ising workload, his surface circuit and its preparation checks |
-| 7–12 | Udaya | Hardware integration, fault census, atom and cycle budgets, fixed-shot bicycle pilot |
-| 13–18 | Elizabeth | Injection model, Figure 11 preparation, yield and end-to-end factory estimates |
-| 19–24 | Epameinondas | Bicycle construction, fidelity estimator, matched-shot decoders and teleportation retries |
-| 25–30 | Adrian | Simulation pipeline, independent surface run, comparison with Elizabeth’s sweep, Udaya’s bicycle checkpoint and group conclusions |
-| 31 | All five presenters | References |
+The main talk ends on slide 28. Slides 29–37 are backups for questions, and slide 38 lists references. The [static PDF](Building_STAR.pdf) covers all 38 slides and shows all allocation and preparation choices together. The footer on each results slide identifies the evidence and links to its source.
 
-The speaking order follows the group’s December 6 discussion. Speaker notes credit collaborators where one presenter discusses another’s data. The implementation history includes Harman’s surface work in `ffe4e2f` and `274eb53`, Udaya’s integration and validation in `8dd53a5` and `6baa25a`, Elizabeth’s injection and system models in `9e068ac`, `edc3872` and `d2ac475`, Epameinondas’s bicycle construction and STAR work in `b1e49d2`, `a1251fb`, `8bfa5cc` and `d04f499`, and Adrian’s pipeline and runs in `c18d7f9`, `aa8b758` and `79df6b4`.
+| Slides | Speaker | Question to answer | Handoff |
+|---|---|---|---|
+| 1–7 | Harman | Why does this Hamiltonian favor STAR and a shiftable code? | What happens when we count every atom needed for error correction? |
+| 8–12 | Udaya | What do the selected codes cost in atoms, faults and time? | Fewer atoms buy space. How much reliability do they buy? |
+| 13–16 | Adrian | What do decoded memory shots establish? | A computation also needs usable rotation states. |
+| 17–20 | Elizabeth | How many rotation states survive preparation? | How close are the survivors to the target? |
+| 21–24 | Epameinondas | How do state infidelity and retries affect a gate? | How many factories does the whole workload require? |
+| 25–27 | Elizabeth | What does the conditional Ising reconstruction predict? | Which conclusions survive its assumptions? |
+| 28 | Adrian | What was reproduced, what differed and what is still open? | Take questions. Use the index for backup material. |
 
-Slide 10 lets the presenter change the register size. Slide 17 varies the number of simultaneous rotations. Slide 22 steps through two wrong signs and a successful correction. The presenter credit stays in the bottom bar. Yellow marks quantities to follow, and red underlines assumptions or conditioning that change the interpretation.
+On slide 8, compare one and 64 logical qubits. On slide 20, compare one, two and eight rotated rows. On slide 23, advance through two wrong signs and one correction. Presenter notes credit the team’s implementations and include rehearsal cues.
 
-## Update the deck
+## Evidence and reproducibility
 
-Edit prose, notes and evidence links in [slides.js](slides.js), diagrams in [figures.js](figures.js) and shared typography and motion in [style.css](style.css). Navigation lives in [deck.js](deck.js). Display formulas are authored in [equations.txt](equations.txt) and shipped as native MathML. After changing formulas, run `.venv/bin/python presentation/render_math.py` with `latex2mathml==3.81.1` installed in the project environment. From the repository root, run the following to refresh the plots and the packaged file.
+- The team’s surface circuit and STAR preparation checks are in `ffe4e2f` and `274eb53` (Harman). The hardware integration and validation are in `8dd53a5` and `6baa25a` (Udaya).
+- The injection circuit, workload model and primary surface sweep are in `9e068ac`, `edc3872` and `d2ac475` (Elizabeth). The bicycle code, fidelity estimator, joint decoding and RUS model are in `b1e49d2`, `a1251fb`, `8bfa5cc` and `d04f499` (Epameinondas).
+- The simulation pipeline, Tesseract option and independent surface run are in `c18d7f9`, `aa8b758` and `79df6b4` (Adrian). Slide 14 shows Elizabeth’s primary curves. Slide 32 compares the runs.
+- Slide 16 uses the [archived raw bicycle batches](data/bicycle-20261207T161651-0500.csv) from Udaya’s Mac. The Tesseract beam-5 run uses the merged simulation code at `79df6b4`, three times the distance in rounds, two bases and two physical noise levels. The results are provisional. [checkpoint.js](checkpoint.js) records the exact source commit, checksum, event counts and normalized Wilson intervals. To reproduce the run, use the command below with a fresh output path for independent samples.
 
 ```sh
-.venv/bin/python presentation/refresh_figures.py
-python3 presentation/package.py
+python -m qec_star.simulation.simulate run --bicycle 3x7 --bicycle-decoder tesseract --p 1.8e-3 3.2e-3 --max-errors 20 --workers 12 --out new-bicycle.csv
 ```
 
-The memory plot uses Adrian’s independent surface CSV. Slide 27 compares it with Elizabeth’s primary sweep. The factory plot runs the project’s end-to-end model with its default paper fits. When the bicycle CSV is available, the refresh script records the four accumulated counts and a timestamp in [checkpoint.js](checkpoint.js). The presentation shows this fixed snapshot during a talk. The separate live simulation can keep sampling. The full-system estimates apply to the 8 × 8 transverse-field Ising workload.
+Slide 22 plots joint-MLE shot counts at five angles from [the decoder sweep](../results/magic_states/decoders.jsonl). Points carry Wilson intervals. The table gives approximate 95% Poisson counting intervals on the coefficient, conditional on retained-shot exposure, the fixed 4/3 exponent and the fitted form. The relative differences on screen use the displayed rounded coefficients. The intervals exclude model uncertainty.
+
+## Rebuild
+
+Edit [slide text and sources](slides.js), [figures](figures.js) and [TeX equations](equations.txt). The refresh reads the most recent timestamped, committed CSV in `presentation/data/`. To publish a newer checkpoint, save complete CSV records with the same timestamp convention and commit the file first so the citation resolves to immutable data. The original run continues writing to its own output path.
+
+```sh
+.venv/bin/python presentation/render_math.py
+.venv/bin/python presentation/refresh_figures.py
+python3 presentation/package.py
+.venv/bin/python presentation/export_pdf.py
+```
+
+Math rendering uses latex2mathml. PDF export uses Playwright, installed Chrome and Poppler’s pdfunite. The PDF preserves selectable text, completed figures, presenter names and scientific citations.
 
 ## Reference motion
 

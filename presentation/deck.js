@@ -19,10 +19,10 @@ function show(index) {
   article.className="current sheet "+slide.layout;
   article.dataset.scene=slide.scene;
   article.setAttribute("aria-labelledby","title-"+index);
-  article.innerHTML=`<header><div class="mast"><span>STAR FIELD GUIDE / ${slide.section}</span><span>${number(index+1)} / ${number(slides.length)}</span></div>
+  article.innerHTML=`<header><div class="mast"><span>${slide.section}</span><span>${number(index+1)} / ${number(slides.length)}</span></div>
     <h1 id="title-${index}" class="page-title">${slide.title}</h1></header>
     <p class="lead">${slide.lead}</p><section class="scene" aria-label="${slide.title}">${scenes[slide.scene]()}</section>
-    <div class="page-foot"><p class="caption">${slide.caption}</p></div>`;
+    <div class="page-foot"><p class="caption"><b>${slide.evidence}</b> · <a href="${slide.source[1]}" target="_blank" rel="noopener">${slide.citation}</a></p></div>`;
   stage.replaceChildren(article);
   const illustration=article.querySelector(".illustration");
   if(illustration && illustration.getAnimations({subtree:true}).length){

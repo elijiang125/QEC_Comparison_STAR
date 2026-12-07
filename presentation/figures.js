@@ -159,7 +159,10 @@ function instrumentResult(name,n) {
   const init=.4257,theta=Math.PI/16,M=3;
   const proj=(Math.sin(theta/2)**(2/M)+Math.cos(theta/2)**(2/M))**(-M);
   const accepted=init*proj**n;
-  return pair(metric("Probability of acceptance",accepted.toFixed(3),`0.4257 × ${proj.toFixed(5)}<sup>${n}</sup>`),metric("States per cycle",(n*accepted/2).toFixed(3),`${n} states per success · 2 cycles per attempt`));
+  return pair(metric("Attempt acceptance",(100*accepted).toFixed(2)+"%",`0.4257 × ${proj.toFixed(5)}<sup>${n}</sup>`),metric("States per cycle",(n*accepted/2).toFixed(3),`${n} states per success · 2 cycles per attempt`));
+}
+function dataTable(headers, rows, foot="") {
+  return '<div class="data-sheet">'+table(headers,rows,foot)+'</div>';
 }
 function refLink(key,labelText) {
   const [name,url]=references[key];
@@ -188,17 +191,29 @@ function phaseDrawing(){
     label(409,201,"|+⟩")+label(295,39,"+Y","","middle"));
 }
 const scenes={
-  stack:()=>plateGraphic(stack,"Logical rotation / checks / neutral-atom array"),
-  ising:()=>spread(plateGraphic(lattice,"An 8 × 8 periodic lattice"),graphNote("Hamiltonian",equation("hamiltonian")+'<p>Field strength <i>g</i> and coupling <i>J</i> both equal one in the benchmark.</p>')),
-  compile:()=>spread(plateGraphic(circuitStrip,"Control i and target j"),graphNote("Two conjugations",equation("rzz")+equation("rx")+'<p>The field term uses two Hadamards. The bond term uses two CNOTs around the same Z rotation.</p>')),
+  opening:()=>spread(plateGraphic(stack,"Angles → protected operations → physical atoms"),graphNote("Paper and project",
+    "<h2>Fast and Parallel High-Rate STAR Architecture for Megaquop Quantum Simulation</h2><p>Refaat Ismail, Milan Kornjača, Hong-Ye Hu, Nishad Maskara, Sheng-Tao Wang, Hengyun Zhou and Chen Zhao</p><p><b>Project team</b> · Harman, Udaya, Adrian, Elizabeth and Epameinondas</p>")),
+  ising:()=>spread(plateGraphic(lattice,"An 8 × 8 periodic lattice"),graphNote("Hamiltonian",equation("hamiltonian")+'<p>The field term acts on 64 sites. The coupling term acts on 128 nearest-neighbor bonds. Both strengths equal one.</p>')),
+  compile:()=>spread(plateGraphic(circuitStrip,"Control i and target j"),graphNote("Inside one Trotter step",equation("rzz")+equation("rx")+'<p>128 × 73 bond rotations + 64 × 74 field rotations. Two Clifford gates per rotation give <mark>28,160 Cliffords</mark>.</p>')),
   gatecount:()=>mathwork([column("Bond rotations",'<strong>9,344</strong><p>128 distinct bonds × 73 layers</p>'),column("Field rotations",'<strong>4,736</strong><p>64 sites × 74 layers</p>'),column("Logical gate count",equation("rotations")+equation("cliffords"))])+partsBar([[100*9344/14080,"bond"],[100*4736/14080,"field"]],"9,344 bond rotations plus 4,736 field rotations")+'<div class="bar-key"><span>Bond rotations · 66.4%</span><span>Field rotations · 33.6%</span></div>',
-  rows:()=>plateGraphic(rows,"Cyclic shift along the row-index direction"),
-  codes:()=>pair(metric("Rotated surface patch","[[81, 1, 9]]","81 data atoms · 1 logical · distance 9"),metric("Bicycle chain","[[56, 8, 6]]","56 data atoms · 8 logicals · distance 6"))+'<div class="eq-pair">'+equation("css")+equation("rank")+"</div>",
-  blocks:()=>pair(metric("Surface · 1 logical","161 atoms",equation("surface_atoms")),metric("Bicycle · 8 logicals","112 atoms",equation("bike_atoms"))),
-  anatomy:()=>spread(plateGraphic(anatomy,"One check, exploded in time"),graphNote("Measure the ancilla","<h2>Four interactions.<br>One parity bit.</h2><p>The data stay in the code while each round produces a new syndrome.</p>")),
-  noise:()=>process([step("01 · Prepare","Initialize","Apply preparation noise to freshly reset qubits."),step("02 · Interact","Entangle","Depolarize active gates and idle atoms during entangling layers."),step("03 · Measure","Read out","Flip each reported measurement with probability p.")]),
+  rows:()=>plateGraphic(rows,"Four rows per half · seven atoms per row · disjoint supports allow parallel rotations"),
+  architecture:()=>process([step("Encoding overhead","Pack the register","A high-rate bicycle block stores eight logical qubits. Surface STAR stores one per patch."),
+    step("Logical gate overhead","Move matching rows","Cyclic shifts align partners for transversal Clifford gates. Many atom pairs act at once."),
+    step("Synthesis overhead","Inject the angle","Prepare an ancilla state at θ, couple it to the data and measure. A wrong sign triggers a correction.")]),
+  specs:()=>'<div class="spec-tables">'+table(["Code block","Surface","Bicycle"],[
+    ["Parameters","[[81,1,9]]","[[56,8,6]]"],["Data / logicals","81 / 1","56 / 8"],["Data rate k/n","1.23%","14.29%"],
+    ["Check ancillas","80","56"],["Check weight","2 or 4","8"]])+table(["Operation","Surface","Bicycle"],[
+    ["CNOT layers","4","8"],["Connectivity","Local","Structured shifts"],["Memory decoder","PyMatching","Tesseract¹"],
+    ["Cycle, assumed","1 ms","2 ms"],["Data + ancillas","161","112"]])+'</div><p class="fig-note">¹ Tesseract was sampled on [[42,6,6]]. The pipeline also supports BP+OSD.</p>',
+  anatomy:()=>spread(plateGraphic(anatomy,"One ancilla reads parity from four neighboring data sites"),graphNote("CNOT layer → data corner",
+    table(["Check","1","2","3","4"],[["X","↖","↗","↙","↘"],["Z","↖","↙","↗","↘"]])+'<p>Repeat the checks. A change between rounds flags a possible fault.</p>')),
+  noise:()=>process([step("Prepare or wait","One-qubit noise","With probability p, apply one of X, Y or Z with equal probability. Charge idle atoms during entangling layers."),
+    step("Entangle","Two-qubit noise","After a CNOT, each of the 15 nonidentity Pauli pairs has probability p/15."),
+    step("Measure","Readout error","Flip the reported measurement bit with probability p. The baseline excludes atom loss and transport faults.")]),
+  sensitivity:()=>dataTable(["Hardware scenario","Surface / baseline","Bicycle / baseline"],[
+    ["Baseline","1.00×","1.00×"],["2× two-qubit noise","1.56×","1.80×"],["4× gate-layer idle noise","1.40×","1.00×"],["Rb-87 profile","1.62×","1.76×"]],"Expected physical faults per logical qubit per round, relative to each code’s own baseline"),
   faults:()=>spread(plateGraphic(faults,"Filled segment = two-qubit contribution"),graphNote("Fault census",equation("faults_s")+equation("faults_b")+'<p>Doubling two-qubit noise raises these totals by <mark>56% and 80%</mark>, respectively.</p>')),
-  allocation:()=>instrument("allocation",[1,9,32,64],64),
+  allocation:()=>instrument("allocation",[1,9,32,64],64)+'<div class="eq-pair">'+equation("alloc_s")+equation("alloc_b")+"</div>",
   spacetime:()=>mathwork([column("Footprint ratio · surface / bicycle",clockFace(false)+equation("ratio")+"<p>Surface clock · 1 ms per round.</p>"),column("Atom-time ratio · surface / bicycle",clockFace(true)+equation("ratio_time")+"<p>Bicycle clock · 2 ms per round.</p>")]),
   state:()=>`<div class="state-poster" data-object><div><span class="tag">Encoded rotation state</span>${equation("magic")}<p>On the logical equator, the angle is the relative phase between the two basis amplitudes.</p></div>${phaseDrawing()}</div>`,
   tmr:()=>spread(plateGraphic(tmr,"One Z rotation per group"),graphNote("Target angle · θ = π/16",equation("physical")+equation("physical_result"))),
@@ -208,23 +223,41 @@ const scenes={
   yield:()=>instrument("yield",[1,2,4,8],2)+equation("yield"),
   estimator:()=>spread(plateGraphic(estimator,"Final readouts are decoded jointly"),graphNote("Cancellation branch","<h2>Keep Z<sub>L</sub> = +1.</h2><p>Residual infidelity appears as an unexpected <u>X<sub>L</sub> = −1</u> on this branch.</p>")),
   conditional:()=>mathwork([column("Measured infidelity",equation("fidelity")),column("Condition on acceptance","<h2>Prepare → retain → count</h2><p>Only shots passing both the state-preparation checks and the cancellation-branch selection enter this estimate.</p>")]),
-  fits:()=>pair(metric("Bicycle · BP+OSD → joint MLE","0.81 → 0.67","Paper C(3) = 0.68"),metric("Surface · BP+OSD → joint MLE","0.90 → 0.89","Paper C(3) = 0.79"))+equation("c3"),
+  fits:()=>spread(plot("assets/joint-fidelity.svg","Conditional infidelity versus rotation angle, with Wilson intervals and joint-decoder fits for both codes."),graphNote("C(3) · fixed exponent 4/3",
+    table(["Code","Team [95%]","Paper"],["bicycle","surface"].map((code,i)=>{
+      const [c,lo,hi]=checkpoint.fits[code];
+      return [i?"Surface":"Bicycle",c.toFixed(2)+" ["+lo.toFixed(2)+", "+hi.toFixed(2)+"]",i?"0.79":"0.68"];
+    }))+'<p>Point differences are −1.5% bicycle, +12.7% surface. Intervals reflect counting uncertainty at fixed model and exposure.</p>')),
   ladder:()=>signWalk(),
   retrycost:()=>mathwork([column("Ideal sign-ladder depth",equation("depth")),column("Expected syndrome cycles",equation("rus_cycles"))]),
   gatecost:()=>pair(metric("Bicycle · 2 ms per cycle","26.4 ms","13.2 × 2 ms · gate error 2.93 × 10<sup>−5</sup>"),metric("Surface · 1 ms per cycle","24.0 ms","24.0 × 1 ms · gate error 4.21 × 10<sup>−5</sup>")),
   syndrome:()=>spread(plateGraphic(syndrome,"Schematic detection events across time"),graphNote("Normalize the block failure rate",equation("memory")+'<p>F failures, S retained shots, k logical qubits, R rounds.</p>')),
-  memory:()=>spread(plot("assets/surface-memory.svg","Adrian’s X- and Z-memory error rates fall as surface distance increases from three to seven."),graphNote("Distance 7 · Z memory",equation("measured")+'<p>131 failed shots out of 4,713,540, each lasting 21 syndrome rounds.</p>')),
-  crossCheck:()=>pair(metric("Elizabeth · primary sweep","1.37 × 10⁻⁶","100 failures / 3,472,657 shots"),metric("Adrian · independent sweep","1.32 × 10⁻⁶","131 failures / 4,713,540 shots")),
+  curves:()=>plot("../docs/sim/curves.png","Primary X- and Z-memory sweeps. Each series shows error per logical per round against physical error for surface distances 3, 5, 7 and 9."),
+  costCurve:()=>plot("../docs/elizabeth/goal1_error_vs_qubits.png","Surface memory versus atoms per logical, including an extrapolated d=9 point and a paper-derived bicycle reference."),
+  encoding:()=>plot("../docs/elizabeth/goal2_rate_vs_distance.png","Logical qubits per physical atom including check ancillas, for surface and bicycle families across distances."),
+  pilotRates:()=>dataTable(["Memory at p = 0.001","Failures / shots","Rate × 10⁶","95% interval × 10⁶"],[
+    ["Surface d = 7 · X","100 / 3,713,297","1.28","1.05–1.56"],["Bicycle [[42,6,6]] · X","1 / 6,000","1.54","0.27–8.74"],
+    ["Surface d = 7 · Z","100 / 3,472,657","1.37","1.13–1.67"],["Bicycle [[42,6,6]] · Z","0 / 6,000","0 observed","0–5.92"]],"Per logical qubit per round · two-sided Wilson intervals · surface intervals nominal under failure-count stopping"),
+  crossCheck:()=>spread(plot("assets/surface-memory.svg","Adrian’s independent X- and Z-memory sweep at p = 0.001 across three distances."),
+    graphNote("Z memory · d = 7 · per million logical-rounds",table(["Run","Failures / shots","Rate"],[
+      ["Primary","100 / 3,472,657","1.37"],["Independent","131 / 4,713,540","1.32"]]))),
   distanceCheck:()=>pair(metric("Weights 1 through 5","0 logical errors","974,981 supports checked"),metric("Weight 6","84 logical errors","5,245,786 supports checked")),
   surfaceCheck:()=>'<div class="data-sheet">'+table(["Distance","Idle off","Paper fit","Idle = p"],[
     ["3","91.34%","87.37%","86.75%"],["5","74.65%","68.73%","66.82%"],
     ["7","55.32%","47.95%","45.98%"],["9","35.97%","29.67%","27.41%"]])+"</div>",
-  conclusions:()=>process([step("Memory · 64 logicals","11.5× fewer atoms","896 bicycle atoms and 10,304 surface atoms, including check ancillas."),
-    step("With one factory","5.5× fewer atoms","The modeled footprints are 1,904 bicycle atoms and 10,530 surface atoms."),
-    step("Gate time · 0.01 rad","26.4 vs 24.0 ms","The bicycle gate uses fewer rounds. Each bicycle round takes twice as long in the model.")]),
+  conclusions:()=>dataTable(["Evidence","Outcome","Surface","Bicycle"],[
+    ["Analytical","Memory atoms · 64 logicals","10,304","896"],
+    ["Simulated","Initialization factor","32.6%","42.6%"],["Fitted","State coefficient C(3)","0.89","0.67"],
+    ["Modeled","Rotation cycles / time","24.0 / 24.0 ms","13.2 / 26.4 ms"],["Modeled","Rotation error · 0.01 rad","4.21 × 10⁻⁵","2.93 × 10⁻⁵"],
+    ["Modeled","One-factory system atoms","10,530","1,904"]],"11.5× memory footprint reduction · 5.75× per-round atom-time reduction under the assumed cycle times"),
   bound:()=>mathwork([column("Fixed-shot pilot",'<strong>0 / 6,000</strong><p>Six encoded qubits and 18 rounds give 108 logical-qubit rounds per shot.</p>'),column("Block upper bound → per logical per round",equation("bound")+equation("bound_rate"))]),
-  sweep:()=>`<div data-object class="data-sheet">${table(["Memory basis","Physical noise","Failures","Shots"],checkpoint.rows.map(([b,p,e,n])=>[b,p,e,n.toLocaleString("en-US")]),(checkpoint.complete?"Completed":"Provisional")+" snapshot · "+checkpoint.stamp)}</div>`,
+  sweep:()=>dataTable(["Basis","Noise","Failures / shots","Rate × 10⁶","95% interval × 10⁶"],checkpoint.rows.map(([b,p,e,n,rate,lo,hi])=>[
+    b,p,e+" / "+n.toLocaleString("en-US"),(rate*1e6).toFixed(2),(lo*1e6).toFixed(2)+"–"+(hi*1e6).toFixed(2)]),
+    (checkpoint.complete?"Completed":"Provisional")+" · "+checkpoint.stamp+" · per logical per round · nominal Wilson intervals"),
+  account:()=>mathwork([column("Bicycle · two instances",equation("system_b")+'<p>448 memory data atoms + 28 factory data atoms per instance. Two instances share a 56-data-atom factory.</p>'),
+    column("Surface · one instance",equation("system_s")+'<p>64 patches × 81 data atoms + one 81-data-atom factory. The system model doubles data counts to allow for ancillas.</p>')]),
   factory:()=>spread(plot("assets/factory-sweep.svg","Bicycle STAR factory sweep from 1,904 atoms and 103.3 seconds to 3,584 atoms and 7.1 seconds."),graphNote("Bicycle footprint","<h2>1,904 → 3,584 atoms</h2><p>The paper reports 8–116 seconds per shot across the same footprint range.</p>")),
-  budget:()=>pair(metric("Bicycle · modeled circuit error","0.424","Paper 0.43 · rotation contribution 0.423"),metric("Surface · modeled circuit error","0.530","Paper 0.46 · rotation contribution 0.489"))+equation("model"),
-  references:()=>`<div class="bibliography"><section><h2>Paper and implementations</h2>${refLink("paper")}${refLink("code")}${refLink("surfaceStar")}${refLink("resources")}${refLink("prep")}${refLink("factories")}</section><section><h2>Measurements and comparisons</h2>${refLink("accept")}${refLink("decode")}${refLink("rus")}${refLink("pilot")}${refLink("cross")}${refLink("style","Visual reference · Making Software")}</section></div>`
+  budget:()=>dataTable(["Code","Rotations","Cliffords","Combined","Paper §III"],[
+    ["Bicycle","0.423","0.0028","0.424","0.430"],["Surface","0.489","0.0808","0.530","0.460"]],"Gate error excludes the separate Trotter approximation budget of 0.01")+equation("model"),
+  references:()=>`<div class="bibliography"><section><h2>Paper and implementations</h2>${refLink("paper")}${refLink("code")}${refLink("surfaceStar")}${refLink("resources")}${refLink("prep")}${refLink("factories")}</section><section><h2>Measurements and comparisons</h2>${refLink("accept")}${refLink("decode")}${refLink("rus")}${refLink("pilot")}${refLink("cross")}${refLink("checkpoint","Raw bicycle checkpoint")}${refLink("style","Visual reference · Making Software")}</section></div>`
 };
