@@ -14,12 +14,6 @@ function number(n) { return String(n).padStart(2,"0"); }
 
 function show(index) {
   if(index<0 || index>=slides.length || index===active)return;
-  cancelTransform();
-  const old=stage.querySelector(".current");
-  const from=old && !still ? contour(old) : null;
-  const oldObject=old?.querySelector(".scene [data-object]") || old?.querySelector(".scene");
-  const box=oldObject?.getBoundingClientRect();
-  if(old)old.classList.remove("current");
   const slide=slides[index],article=document.createElement("article");
   active=index;
   article.className="current sheet "+slide.layout;
@@ -29,7 +23,7 @@ function show(index) {
     <h1 id="title-${index}" class="page-title">${slide.title}</h1></header>
     <p class="lead">${slide.lead}</p><section class="scene" aria-label="${slide.title}">${scenes[slide.scene]()}</section>
     <div class="page-foot"><p class="caption">${slide.caption}</p></div>`;
-  stage.append(article);
+  stage.replaceChildren(article);
   const illustration=article.querySelector(".illustration");
   if(illustration && illustration.getAnimations({subtree:true}).length){
     const replay=document.createElement("button");
@@ -52,8 +46,6 @@ function show(index) {
     walk.outerHTML=signWalk(next);
     article.querySelector(next===3?'[data-sign="reset"]':'[data-sign="next"]').focus();
   });
-  if(old && !still)transformPage(old,article,from,box);
-  else old?.remove();
   button("prev").disabled=index===0;
   button("next").disabled=index===slides.length-1;
   button("counter").textContent=number(index+1)+" / "+number(slides.length);
@@ -78,7 +70,6 @@ function overlay(mode) {
   if(!panel.open)panel.showModal();
 }
 function setMotion() {
-  if(still)cancelTransform();
   document.body.classList.toggle("still",still);
   button("motion").textContent=still?"Enable motion":"Pause motion";
   button("motion").setAttribute("aria-pressed",String(still));
