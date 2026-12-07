@@ -22,7 +22,7 @@ c3 | \varepsilon(\theta,M=3)\approx C(3)\,p\,|\theta|^{4/3}
 depth | \mathbb E[L]=\sum_{j=0}^{\infty}2^{-j}=2
 rus_cycles | \mathbb E[C]=\sum_{j\in\mathcal I}2^{-j}\!\left(\frac{c_{\mathrm{attempt}}}{s_j}+c_{\mathrm{teleport}}\right)
 memory | \widehat{r}=\frac{F}{S\,k\,R}
-measured | \frac{100}{3{,}472{,}657\times1\times21}\approx1.37\times10^{-6}
+measured | \frac{131}{4{,}713{,}540\times1\times21}\approx1.32\times10^{-6}
 bound | p_U=\frac{1.96^2}{6{,}000+1.96^2}\approx6.40\times10^{-4}
 model | \varepsilon_{\mathrm{gate}}=1-(1-\varepsilon_{R_Z})(1-\varepsilon_{\mathrm{Cliff}})
 bound_rate | \frac{p_U}{6\times18}\approx5.92\times10^{-6}

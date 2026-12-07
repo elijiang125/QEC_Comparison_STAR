@@ -8,14 +8,16 @@ Use ← and → to navigate, **F** for fullscreen, **I** for the index, **N** fo
 
 | Slides | Speaker | Subject |
 |---|---|---|
-| 1–6 | Harman | Ising Hamiltonian, gate decomposition, workload count and code construction |
-| 7–12 | Udaya | Atom accounting, syndrome extraction, fault exposure, register allocation and cycle cost |
-| 13–18 | Elizabeth | Resource states, partitioned rotations, physical angles, acceptance and yield |
-| 19–24 | Epameinondas | Fidelity estimation, joint decoding, wrong-sign correction and gate cost |
-| 25–30 | Adrian | Memory experiments, uncertainty, factory throughput and circuit error budget |
-| 31 | All five presenters | References and questions |
+| 1–6 | Harman | Why the bicycle chain fits the Ising workload, his surface circuit and its preparation checks |
+| 7–12 | Udaya | Hardware integration, fault census, atom and cycle budgets, fixed-shot bicycle pilot |
+| 13–18 | Elizabeth | Injection model, Figure 11 preparation, yield and end-to-end factory estimates |
+| 19–24 | Epameinondas | Bicycle construction, fidelity estimator, matched-shot decoders and teleportation retries |
+| 25–30 | Adrian | Simulation pipeline, independent surface run, comparison with Elizabeth’s sweep, Udaya’s bicycle checkpoint and group conclusions |
+| 31 | All five presenters | References |
 
-Slide 11 lets the presenter change the register size; slide 18 lets them vary the number of simultaneous rotations. Slide 22 steps through two wrong signs and a successful correction. The presenter credit stays in the bottom bar. Yellow marks quantities to follow, and red underlines assumptions or conditioning that change the interpretation.
+The speaking order follows the group’s December 6 discussion. Speaker notes credit collaborators where one presenter discusses another’s data. The implementation history includes Harman’s surface work in `ffe4e2f` and `274eb53`, Udaya’s integration and validation in `8dd53a5` and `6baa25a`, Elizabeth’s injection and system models in `9e068ac`, `edc3872` and `d2ac475`, Epameinondas’s bicycle construction and STAR work in `b1e49d2`, `a1251fb`, `8bfa5cc` and `d04f499`, and Adrian’s pipeline and runs in `c18d7f9`, `aa8b758` and `79df6b4`.
+
+Slide 10 lets the presenter change the register size. Slide 17 varies the number of simultaneous rotations. Slide 22 steps through two wrong signs and a successful correction. The presenter credit stays in the bottom bar. Yellow marks quantities to follow, and red underlines assumptions or conditioning that change the interpretation.
 
 ## Update the deck
 
@@ -26,7 +28,7 @@ Edit prose, notes and evidence links in [slides.js](slides.js), diagrams in [fig
 python3 presentation/package.py
 ```
 
-The memory plot uses the primary surface CSV. The factory plot runs the project’s end-to-end model with its default paper fits. When the bicycle CSV is available, the refresh script records the four accumulated counts and a timestamp in [checkpoint.js](checkpoint.js). The presentation shows this fixed snapshot during a talk. The separate live simulation can keep sampling. The full-system estimates apply to the 8 × 8 transverse-field Ising workload.
+The memory plot uses Adrian’s independent surface CSV. Slide 27 compares it with Elizabeth’s primary sweep. The factory plot runs the project’s end-to-end model with its default paper fits. When the bicycle CSV is available, the refresh script records the four accumulated counts and a timestamp in [checkpoint.js](checkpoint.js). The presentation shows this fixed snapshot during a talk. The separate live simulation can keep sampling. The full-system estimates apply to the 8 × 8 transverse-field Ising workload.
 
 ## Reference motion
 

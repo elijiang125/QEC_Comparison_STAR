@@ -38,7 +38,7 @@ def save(fig, ax, name):
 
 def memory_plot():
     fig, ax = axes("Surface code distance", "Errors per logical qubit per round")
-    points = load([ROOT / "results/memory/surface.csv"])
+    points = load([ROOT / "results/adrian/surface.csv"])
     ax.set_yscale("log")
     for basis, offset, color, marker in (("X", -.12, LIGHT, "s"), ("Z", .12, INK, "o")):
         rows = sorted((r for r in points if r.p == .001 and r.basis == basis), key=lambda r:r.distance)

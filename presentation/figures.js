@@ -201,7 +201,7 @@ const scenes={
   allocation:()=>instrument("allocation",[1,9,32,64],64),
   spacetime:()=>mathwork([column("Footprint ratio · surface / bicycle",clockFace(false)+equation("ratio")+"<p>Surface clock · 1 ms per round.</p>"),column("Atom-time ratio · surface / bicycle",clockFace(true)+equation("ratio_time")+"<p>Bicycle clock · 2 ms per round.</p>")]),
   state:()=>`<div class="state-poster" data-object><div><span class="tag">Encoded rotation state</span>${equation("magic")}<p>On the logical equator, the angle is the relative phase between the two basis amplitudes.</p></div>${phaseDrawing()}</div>`,
-  tmr:()=>plateGraphic(tmr,"One effective physical Pauli rotation per group"),
+  tmr:()=>spread(plateGraphic(tmr,"One Z rotation per group"),graphNote("Target angle · θ = π/16",equation("physical")+equation("physical_result"))),
   angle:()=>mathwork([column("Invert the angle relation",equation("physical")),column("θ = π/16 · M = 3",equation("physical_result"))]),
   projection:()=>process([step("Initialize","Prepare |+⟩","Correct the first syndrome."),step("Rotate","Project the groups","Each rotated row contributes its own projection factor."),step("Postselect","Keep a clean syndrome","Otherwise discard the resource state and prepare another.")])+'<div class="eq-pair">'+equation("ptmr")+equation("accept")+"</div>",
   acceptance:()=>'<div class="acceptance" data-object><div class="bar-key"><span>Blue · accepted</span><span>Pale blue · initialized</span><span>Full line · all attempts</span></div>'+acceptanceColumn("Bicycle",42.57,24.1,2,"0.120")+acceptanceColumn("Surface",32.64,18.5,3,"0.062")+"</div>",
@@ -213,10 +213,18 @@ const scenes={
   retrycost:()=>mathwork([column("Ideal sign-ladder depth",equation("depth")),column("Expected syndrome cycles",equation("rus_cycles"))]),
   gatecost:()=>pair(metric("Bicycle · 2 ms per cycle","26.4 ms","13.2 × 2 ms · gate error 2.93 × 10<sup>−5</sup>"),metric("Surface · 1 ms per cycle","24.0 ms","24.0 × 1 ms · gate error 4.21 × 10<sup>−5</sup>")),
   syndrome:()=>spread(plateGraphic(syndrome,"Schematic detection events across time"),graphNote("Normalize the block failure rate",equation("memory")+'<p>F failures, S retained shots, k logical qubits, R rounds.</p>')),
-  memory:()=>spread(plot("assets/surface-memory.svg","Surface X and Z memory errors decrease as distance increases from three to seven."),graphNote("Distance 7 · Z memory",equation("measured")+'<p>Adrian’s independent run gives <mark>1.32 × 10<sup>−6</sup></mark> per logical per round.</p>')),
+  memory:()=>spread(plot("assets/surface-memory.svg","Adrian’s X- and Z-memory error rates fall as surface distance increases from three to seven."),graphNote("Distance 7 · Z memory",equation("measured")+'<p>131 failed shots out of 4,713,540, each lasting 21 syndrome rounds.</p>')),
+  crossCheck:()=>pair(metric("Elizabeth · primary sweep","1.37 × 10⁻⁶","100 failures / 3,472,657 shots"),metric("Adrian · independent sweep","1.32 × 10⁻⁶","131 failures / 4,713,540 shots")),
+  distanceCheck:()=>pair(metric("Weights 1 through 5","0 logical errors","974,981 supports checked"),metric("Weight 6","84 logical errors","5,245,786 supports checked")),
+  surfaceCheck:()=>'<div class="data-sheet">'+table(["Distance","Idle off","Paper fit","Idle = p"],[
+    ["3","91.34%","87.37%","86.75%"],["5","74.65%","68.73%","66.82%"],
+    ["7","55.32%","47.95%","45.98%"],["9","35.97%","29.67%","27.41%"]])+"</div>",
+  conclusions:()=>process([step("Memory · 64 logicals","11.5× fewer atoms","896 bicycle atoms and 10,304 surface atoms, including check ancillas."),
+    step("With one factory","5.5× fewer atoms","The modeled footprints are 1,904 bicycle atoms and 10,530 surface atoms."),
+    step("Gate time · 0.01 rad","26.4 vs 24.0 ms","The bicycle gate uses fewer rounds. Each bicycle round takes twice as long in the model.")]),
   bound:()=>mathwork([column("Fixed-shot pilot",'<strong>0 / 6,000</strong><p>Six encoded qubits and 18 rounds give 108 logical-qubit rounds per shot.</p>'),column("Block upper bound → per logical per round",equation("bound")+equation("bound_rate"))]),
   sweep:()=>`<div data-object class="data-sheet">${table(["Memory basis","Physical noise","Failures","Shots"],checkpoint.rows.map(([b,p,e,n])=>[b,p,e,n.toLocaleString("en-US")]),(checkpoint.complete?"Completed":"Provisional")+" snapshot · "+checkpoint.stamp)}</div>`,
   factory:()=>spread(plot("assets/factory-sweep.svg","Bicycle STAR factory sweep from 1,904 atoms and 103.3 seconds to 3,584 atoms and 7.1 seconds."),graphNote("Bicycle footprint","<h2>1,904 → 3,584 atoms</h2><p>The paper reports 8–116 seconds per shot across the same footprint range.</p>")),
   budget:()=>pair(metric("Bicycle · modeled circuit error","0.424","Paper 0.43 · rotation contribution 0.423"),metric("Surface · modeled circuit error","0.530","Paper 0.46 · rotation contribution 0.489"))+equation("model"),
-  references:()=>`<div class="bibliography" data-object><section><h2>Primary research</h2>${refLink("paper")}<h2>Workload and hardware</h2>${refLink("tfim")}${refLink("resources")}${refLink("factories")}</section><section><h2>Project measurements</h2>${refLink("accept")}${refLink("decode")}${refLink("rus")}${refLink("memory")}${refLink("pilot")}<h2>Design reference</h2>${refLink("style")}</section></div>`
+  references:()=>`<div class="bibliography"><section><h2>Paper and implementations</h2>${refLink("paper")}${refLink("code")}${refLink("surfaceStar")}${refLink("resources")}${refLink("prep")}${refLink("factories")}</section><section><h2>Measurements and comparisons</h2>${refLink("accept")}${refLink("decode")}${refLink("rus")}${refLink("pilot")}${refLink("cross")}${refLink("style","Visual reference · Making Software")}</section></div>`
 };
