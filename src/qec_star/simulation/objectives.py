@@ -8,16 +8,14 @@
 # Logical error = per logical qubit per round at p = 1e-3, X + Z (magic_states/measured.py)
 #   surface d = 3, 5, 7: measured (simulation/simulate.py, PyMatching)
 #   surface d = 9:       A p^b fit through p = 1.8e-3 .. 5e-3, marked hollow
-#   bicycle [[56,8,6]]:  the paper's ~1e-7 per logical qubit (Appendix C.4, MLE decoder), marked hollow;
-#                        we did not sample it (decoding too slow, see results/memory/README.md)
+# Only include memory measurements or fits to those measurements.
+# The Appendix C.4 bicycle value is for a transversal CNOT gadget.
 
-import math
 from pathlib import Path
 from ..hardware.resources import bicycle_block, surface_block
 from ..magic_states.measure import load_points, memory_rate
 
 P0 = 1e-3
-PAPER_BICYCLE_PER_ROUND = 1e-7 # Appendix C.4 p. 24, k = 8 MLE, d = 6, p = 1e-3
 BICYCLE_CODES = {(3, 7): 6, (4, 7): 6, (3, 11): 8, (3, 13): 10} # (l, m): d, Table 1 / Appendix B.1
 SURFACE_D = (3, 5, 7, 9, 11)
 BLUE, ORANGE = "#257de0", "#f47230" # simulate.FAMILY_STYLE, the team's validated slots 1 and 2
@@ -32,9 +30,6 @@ def goal1_rows(csv_paths, p: float = P0) -> list:
         r = memory_rate(points, "surface", d, p)
         rows.append(dict(code=f"surface d = {d}", family="surface", qubits_per_logical=surface_block(d).physical,
                          per_round=r.per_round, source=r.source))
-    b = bicycle_block(4, 7)
-    rows.append(dict(code="bicycle [[56,8,6]]", family="bicycle", qubits_per_logical=b.physical / b.logical,
-                     per_round=PAPER_BICYCLE_PER_ROUND, source="paper (Appendix C.4, MLE)"))
     return rows
 
 def goal2_rows() -> list:
@@ -51,9 +46,9 @@ def goal2_rows() -> list:
 
 
 def _style(ax, xlabel, ylabel, title):
-    ax.set_xlabel(xlabel, color=MUTED)
-    ax.set_ylabel(ylabel, color=MUTED)
-    ax.set_title(title, color=INK, loc="left", fontsize=11)
+    ax.set_xlabel(xlabel, color=MUTED, fontsize=13)
+    ax.set_ylabel(ylabel, color=MUTED, fontsize=13)
+    ax.set_title(title, color=INK, loc="left", fontsize=15)
     ax.grid(True, which="major", color=GRID, linewidth=0.8)
     ax.set_axisbelow(True)
     ax.tick_params(colors=MUTED, which="both")
@@ -66,58 +61,48 @@ def plot_goal1(rows, path):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(7, 4.6))
-    surf = [r for r in rows if r["family"] == "surface"]
-    ax.plot([r["qubits_per_logical"] for r in surf], [r["per_round"] for r in surf], color=BLUE, linewidth=2,
-            label="surface code (ours, PyMatching)")
+    fig, ax = plt.subplots(figsize=(9, 4.2))
+    x = [r["qubits_per_logical"] for r in rows]
+    y = [r["per_round"] for r in rows]
+    ax.plot(x, y, color=BLUE, linewidth=2)
     for r in rows:
-        colour = BLUE if r["family"] == "surface" else ORANGE
-        marker = "o" if r["family"] == "surface" else "s"
-        hollow = r["source"] != "measured"
-        ax.scatter([r["qubits_per_logical"]], [r["per_round"]], s=70, marker=marker, zorder=3,
-                   facecolors="white" if hollow else colour, edgecolors=colour, linewidths=2)
-        note = "" if not hollow else (" (fit)" if r["family"] == "surface" else " (paper)")
-        ax.annotate(r["code"].replace("surface ", "") + note, (r["qubits_per_logical"], r["per_round"]),
-                    xytext=(8, 4), textcoords="offset points", fontsize=9, color=INK)
-    ax.scatter([], [], s=70, marker="s", facecolors="white", edgecolors=ORANGE, linewidths=2,
-               label="bicycle chain (paper's value, MLE)")
+        measured = r["source"] == "measured"
+        ax.scatter(r["qubits_per_logical"], r["per_round"], s=90, zorder=3,
+                   facecolors=BLUE if measured else "white", edgecolors=BLUE, linewidths=2)
+        label = r["code"].removeprefix("surface ") + ("" if measured else " (fit)")
+        ax.annotate(label, (r["qubits_per_logical"], r["per_round"]), xytext=(7, 6),
+                    textcoords="offset points", fontsize=13, color=INK)
     ax.set_xscale("log")
     ax.set_yscale("log")
-    ax.set_xlim(8, 400)
-    ax.set_xticks([10, 20, 50, 100, 200])
-    ax.get_xaxis().set_major_formatter(matplotlib.ticker.ScalarFormatter())
-    _style(ax, "physical qubits per logical qubit (data + check ancillas)",
-           "logical error per logical qubit per round",
-           "Goal 1: logical error at a given qubit cost (p = 10⁻³)")
-    ax.legend(frameon=False, fontsize=9, loc="upper right", labelcolor=INK)
-    fig.text(0.01, 0.01, "Filled: sampled. Hollow: surface d = 9 from an A·p^b fit over p ≥ 1.8×10⁻³;\n"
-             "bicycle is the paper's value, not sampled by us. Lower and further left is better.",
-             fontsize=7.5, color=MUTED)
+    ax.set_xlim(12, 300)
+    ax.set_xticks([17, 49, 97, 161])
+    ax.xaxis.set_major_formatter(matplotlib.ticker.ScalarFormatter())
+    _style(ax, "Physical atoms per logical qubit", "Memory failure rate per logical per round (X + Z)",
+           "Surface memory at p = 0.001")
+    ax.tick_params(labelsize=12)
     return _save(fig, path)
 
 def plot_goal2(rows, path):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(7, 4.6))
+    fig, ax = plt.subplots(figsize=(9, 4.2))
     for family, colour, marker, label in (("surface", BLUE, "o", "surface code"),
                                           ("bicycle", ORANGE, "s", "bicycle chain")):
         rs = sorted((r for r in rows if r["family"] == family), key=lambda r: (r["d"], -r["rate"]))
         ax.plot([r["d"] for r in rs], [r["rate"] for r in rs], color=colour, linewidth=2, marker=marker,
                 markersize=8, label=label, markeredgecolor="white", markeredgewidth=1.5)
-        seen = set()
         for r in rs:
             if family == "bicycle" and r["d"] == 6 and r["code"].startswith("bicycle [[42"):
                 continue # same rate as [[56,8,6]], one label is enough
             ax.annotate(f"{r['logical']}/{r['physical']}", (r["d"], r["rate"]), xytext=(6, 6),
-                        textcoords="offset points", fontsize=9, color=INK)
+                        textcoords="offset points", fontsize=12, color=INK)
     ax.set_yscale("log")
     ax.set_xticks([3, 5, 6, 7, 8, 9, 10, 11])
     _style(ax, "code distance d", "logical qubits per physical qubit",
            "Goal 2: encoding rate at a given distance (exact counts)")
-    ax.legend(frameon=False, fontsize=9, loc="upper right", labelcolor=INK)
-    fig.text(0.01, 0.01, "Labels: logical / physical qubits per block (data + check ancillas). "
-             "Bicycle d = 6 is [[42,6,6]] and [[56,8,6]], both 1/14.", fontsize=7.5, color=MUTED)
+    ax.legend(frameon=False, fontsize=12, loc="upper right", labelcolor=INK)
+    ax.tick_params(labelsize=12)
     return _save(fig, path)
 
 def _save(fig, path):
