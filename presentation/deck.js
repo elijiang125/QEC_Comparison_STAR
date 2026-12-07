@@ -12,38 +12,53 @@ function slideNumber() {
 }
 function number(n) { return String(n).padStart(2,"0"); }
 
-function show(index, replay=false) {
-  if (index<0 || index>=slides.length || (index===active && !replay)) return;
-  const backwards = index < active;
-  const leaving = stage.querySelector(".current");
-  stage.querySelectorAll(".leaving").forEach(el=>el.remove());
-  if (leaving) {
-    leaving.classList.remove("current","enter");
-    leaving.classList.add("leaving");
-    leaving.inert=true;
-    leaving.setAttribute("aria-hidden","true");
-    if (replay || still) leaving.remove();
-    else setTimeout(()=>leaving.remove(),270);
-  }
-  document.body.style.setProperty("--step",backwards?"-16px":"16px");
+function show(index) {
+  if(index<0 || index>=slides.length || index===active)return;
+  cancelTransform();
+  const old=stage.querySelector(".current");
+  const from=old && !still ? contour(old) : null;
+  const oldObject=old?.querySelector(".scene [data-object]") || old?.querySelector(".scene");
+  const box=oldObject?.getBoundingClientRect();
+  if(old)old.classList.remove("current");
+  const slide=slides[index],article=document.createElement("article");
   active=index;
-  const s=slides[index], article=document.createElement("article");
-  article.className="current sheet enter"+(index===0?" cover":"");
+  article.className="current sheet "+slide.layout;
+  article.dataset.scene=slide.scene;
   article.setAttribute("aria-labelledby","title-"+index);
-  const team=index===0?'<div class="cover-team">Harman · Udaya · Adrian · Elizabeth · Epameinondas</div>':"";
-  article.innerHTML=`<header><div class="mast"><span>STAR FIELD GUIDE / ${s.section}</span><span class="author">${number(index+1)} / ${number(slides.length)} &nbsp;·&nbsp; ${s.speaker}</span></div><div class="rule"></div><h1 id="title-${index}" class="page-title">${s.title}</h1></header>
-    <div class="spread"><section class="copy"><h2>${s.heading}</h2><p>${s.body}</p>${team}</section>
-    <figure class="plate-wrap"><div class="plate-frame"><span class="figure-code">FIG_${String(index+1).padStart(3,"0")}</span>${drawings[s.fig]()}</div><figcaption class="cap">[ ${s.label} ]</figcaption><button class="replay" aria-label="Replay this figure">Replay</button></figure></div>
-    <footer class="folio">${s.takeaway}</footer>`;
-  article.querySelector(".replay").addEventListener("click",()=>{
-    const frame=article.querySelector(".plate-frame");
-    for(const animation of frame.getAnimations({subtree:true})) animation.currentTime=0;
-  });
+  article.innerHTML=`<header><div class="mast"><span>STAR FIELD GUIDE / ${slide.section}</span><span>${number(index+1)} / ${number(slides.length)}</span></div>
+    <h1 id="title-${index}" class="page-title">${slide.title}</h1></header>
+    <p class="lead">${slide.lead}</p><section class="scene" aria-label="${slide.title}">${scenes[slide.scene]()}</section>
+    <div class="page-foot"><p class="caption">${slide.caption}</p></div>`;
   stage.append(article);
+  const illustration=article.querySelector(".illustration");
+  if(illustration && illustration.getAnimations({subtree:true}).length){
+    const replay=document.createElement("button");
+    replay.className="replay";replay.textContent="Replay figure";replay.setAttribute("aria-label","Replay this figure");
+    replay.onclick=()=>illustration.getAnimations({subtree:true}).forEach(a=>{a.currentTime=0;});
+    article.querySelector(".page-foot").append(replay);
+  }
+  const instrument=article.querySelector("[data-instrument]");
+  if(instrument)instrument.addEventListener("click",e=>{
+    const choice=e.target.closest("button[data-value]");
+    if(!choice)return;
+    for(const b of instrument.querySelectorAll("button")) b.setAttribute("aria-pressed",String(b===choice));
+    instrument.querySelector(".instrument-result").innerHTML=instrumentResult(instrument.dataset.instrument,Number(choice.dataset.value));
+  });
+  if(slide.scene==="ladder")article.querySelector(".scene").addEventListener("click",e=>{
+    const action=e.target.closest("[data-sign]");
+    if(!action)return;
+    const walk=action.closest(".sign-walk");
+    const next=action.dataset.sign==="reset"?0:Math.min(3,Number(walk.dataset.stage)+1);
+    walk.outerHTML=signWalk(next);
+    article.querySelector(next===3?'[data-sign="reset"]':'[data-sign="next"]').focus();
+  });
+  if(old && !still)transformPage(old,article,from,box);
+  else old?.remove();
   button("prev").disabled=index===0;
   button("next").disabled=index===slides.length-1;
   button("counter").textContent=number(index+1)+" / "+number(slides.length);
-  document.title=s.title+" — Building STAR";
+  button("speaker").textContent=slide.speaker;
+  document.title=slide.title+" — Building STAR";
 }
 function go(index) {
   if(index>=0 && index<slides.length && index!==active) location.hash=String(index+1);
@@ -63,6 +78,7 @@ function overlay(mode) {
   if(!panel.open)panel.showModal();
 }
 function setMotion() {
+  if(still)cancelTransform();
   document.body.classList.toggle("still",still);
   button("motion").textContent=still?"Enable motion":"Pause motion";
   button("motion").setAttribute("aria-pressed",String(still));

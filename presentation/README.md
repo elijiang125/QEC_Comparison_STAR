@@ -8,18 +8,18 @@ Use ← and → to navigate, **F** for fullscreen, **I** for the index, **N** fo
 
 | Slides | Speaker | Subject |
 |---|---|---|
-| 1–3 | Harman | Research question, Ising workload and bicycle-code construction |
-| 4–6 | Udaya | Block resources, syndrome extraction and physical noise |
-| 7–9 | Adrian | Memory pipeline, surface validation and bicycle measurements |
-| 10–11 | Elizabeth | Preparing STAR states and measuring acceptance |
-| 12–14 | Epameinondas | Fidelity estimator, decoder comparison and teleportation |
-| 15 | Harman | Rotation error, cycles and wall time |
-| 16 | Udaya | Full-system footprint and factory throughput |
-| 17 | Adrian | Circuit error budget, limitations and conclusions |
+| 1–6 | Harman | Ising Hamiltonian, gate decomposition, workload count and code construction |
+| 7–12 | Udaya | Atom accounting, syndrome extraction, fault exposure, register allocation and cycle cost |
+| 13–18 | Elizabeth | Resource states, partitioned rotations, physical angles, acceptance and yield |
+| 19–24 | Epameinondas | Fidelity estimation, joint decoding, wrong-sign correction and gate cost |
+| 25–30 | Adrian | Memory experiments, uncertainty, factory throughput and circuit error budget |
+| 31 | All five presenters | References and questions |
+
+Slide 11 lets the presenter change the register size; slide 18 lets them vary the number of simultaneous rotations. Slide 22 steps through two wrong signs and a successful correction. The presenter credit stays in the bottom bar. Yellow marks quantities to follow, and red underlines assumptions or conditioning that change the interpretation.
 
 ## Update the deck
 
-Edit prose, notes and evidence links in [slides.js](slides.js), diagrams in [figures.js](figures.js) and shared typography and motion in [style.css](style.css). Navigation lives in [deck.js](deck.js). From the repository root, run the following to refresh the plots and the packaged file.
+Edit prose, notes and evidence links in [slides.js](slides.js), diagrams in [figures.js](figures.js) and shared typography and motion in [style.css](style.css). Navigation lives in [deck.js](deck.js). The shared-contour transition in [transition.js](transition.js) samples real figure geometry and interpolates it into the next figure or calculation rule. Display formulas are authored in [equations.txt](equations.txt) and shipped as native MathML. After changing formulas, run `.venv/bin/python presentation/render_math.py` with `latex2mathml==3.81.1` installed in the project environment. From the repository root, run the following to refresh the plots and the packaged file.
 
 ```sh
 .venv/bin/python presentation/refresh_figures.py
@@ -34,10 +34,10 @@ The visual reference is Dan Hollick’s [Making Software](https://www.makingsoft
 
 | Reference element | Observed behavior | Lecture application |
 |---|---|---|
-| Paragraphs | 500 ms opacity, mask and four-pixel blur reveal. Successive paragraphs start 150 ms apart. | Reading order on every slide. The 300 ms directional page change is an adaptation for a deck. |
+| Paragraphs | 500 ms opacity, mask and four-pixel blur reveal. Successive paragraphs start 150 ms apart. | The revised lecture keeps prose and numerical results visible throughout. A 680 ms contour morph links successive scenes. |
 | FIG_001, floppy disk | SVG groups translate in stages. The first group starts at 1.5 s, others at 2 s. The labels fade in at 3 s. | The opening diagram resolves into three annotated computational layers. |
-| FIG_006, CRT | Three SVG paths move their dash offset from +16 to −16 over one second, repeating. Separate 150 ms opacity changes modulate the beam and its gradient. | Moving dashes carry the detector signal. A small event marker uses a restrained opacity change. |
-| FIG_007, hard drive | A two-second linear revolution runs alongside a three-second eased actuator oscillation of a few degrees. | The rotation-cost dial layers a rotating arc and a separately timed pointer. The dial is schematic. |
+| FIG_006, CRT | Three SVG paths move their dash offset from +16 to −16 over one second, repeating. Separate 150 ms opacity changes modulate the beam and its gradient. | A scan line travels through the syndrome history and lights the two example detector events. |
+| FIG_007, hard drive | A two-second linear revolution runs alongside a three-second eased actuator oscillation of a few degrees. | Two separately timed clock hands visualize the assumed 1 ms and 2 ms syndrome cycles in slow motion. |
 | Login mouse | SVG starts the four-second sequence after 0.5 s. Parts hold, separate along the vertical axis, and hold again. Guide lines lengthen and annotation opacity rises. The final state freezes with the pointer away. | An exploded parity-check diagram exposes its ancilla and four data atoms. Replay repeats the sequence on demand. |
 
 The site’s measured paper color is #FBFBFB. Departure Mono sets its technical labels. Its live prose stack uses Arizona and lists EB Garamond as a fallback. This deck uses a local copy of Arizona when installed and bundles EB Garamond and Departure Mono under their included SIL Open Font Licenses.

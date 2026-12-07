@@ -1,156 +1,100 @@
-// In speaking order. Each figure key names a drawing in figures.js or an exported plot.
-const slides = [
-  {
-    section: "Opening", speaker: "Harman", title: "Building STAR",
-    heading: "How much quantum hardware does a small rotation need?",
-    body: "An 8 × 8 spin lattice needs thousands of small rotations. We put two quantum error-correcting codes underneath the same STAR protocol and follow the cost from a single check to the full circuit.",
-    fig: "stack", label: "Anatomy of a STAR computation",
-    takeaway: "Rotated surface code and bicycle-chain qLDPC on neutral atoms.",
-    notes: "Open with the question: if two machines execute the same spin dynamics, why would one need thousands fewer atoms? STAR stands for Space-Time efficient Analog Rotation. The layers in the drawing are conceptual. Harman covers the workload and codes, Udaya the hardware, Adrian the memory experiments, Elizabeth state preparation, and Epameinondas fidelity and teleportation.",
-    source: ["Ismail et al. · Sections II–III","https://arxiv.org/html/2606.25011v1"]
-  },
-  {
-    section:"Workload",speaker:"Harman",title:"A lattice of small rotations",
-    heading:"One spin per site. One interaction per bond.",
-    body:"The transverse field rotates each spin about X. The Ising coupling rotates neighboring pairs about ZZ. A second-order Trotter step alternates these layers across the periodic square lattice.",
-    fig:"lattice",label:"Periodic 8 × 8 transverse-field Ising model",
-    takeaway:"At the paper’s 73-step point we count 14,080 rotations and 28,160 Clifford gates.",
-    notes:"The Hamiltonian is H = −g ΣXᵢ − J ΣZᵢZⱼ with J = g = 1. The 64 sites have 128 distinct periodic bonds. Hadamards convert an X rotation into a Z rotation; a pair of CNOTs does the same for a ZZ rotation. The two rotation angles are 0.00685 and 0.01370 radians. Strict application of the printed Trotter budget gives 74 steps. The paper’s point follows with 0.1% relative tolerance.",
-    source:["Gate count · tfim.py","../src/qec_star/magic_states/tfim.py"]
-  },
-  {
-    section:"Code construction",speaker:"Harman",title:"Why a bicycle chain?",
-    heading:"A lattice translation can act directly on stored information.",
-    body:"On each half of the bicycle block, a whole row supports one logical qubit. A cyclic shift permutes the rows while preserving the checks. Disjoint rows also let several rotation states be prepared together.",
-    fig:"rows",label:"Row supports in a [[56,8,6]] bicycle chain",
-    takeaway:"The 4 × 7 layout has two halves, eight logical rows, and weight-eight checks.",
-    notes:"The code is a self-dual CSS construction with Hx = Hz = [A | Aᵀ]. Each row has seven data atoms. The shift along the four-row direction preserves the stabilizer row space; shifting along the row fixes that logical. Array translations in the proposed neutral-atom layout implement the permutations. Surface patches provide the local-check baseline. Parallel preparation still pays the acceptance cost when more rows rotate.",
-    source:["Logical supports and shifts · construction checks","../notes/02-bicycle-chain-findings.md"]
-  },
-  {
-    section:"Hardware",speaker:"Udaya",title:"What one block buys",
-    heading:"Count the check ancillas alongside the data atoms.",
-    body:"A distance-nine surface patch stores one logical qubit. A distance-six bicycle block spreads eight across the same set of checks. Each round needs twice as many entangling layers on the bicycle block.",
-    fig:"block",label:"Memory hardware per allocated block",
-    takeaway:"Full-block cost is 161 atoms per logical for surface and 14 for bicycle.",
-    notes:"The [[56,8,6]] notation counts data atoms, encoded qubits, and distance. The surface patch contains 81 data and 80 check ancillas; bicycle contains 56 of each. Four and eight gate layers give assumed cycle times of 1 and 2 milliseconds in the paper. Spare atoms, routing lanes, factories and atom replacement are outside this memory count. Distances are the paper’s chosen operating points.",
-    source:["Block accounting · hardware/resources.py","../src/qec_star/hardware/resources.py"]
-  },
-  {
-    section:"Hardware",speaker:"Udaya",title:"Inside a syndrome round",
-    heading:"Lift away the readout to see what the checks touch.",
-    body:"A check ancilla interacts with several neighboring data atoms. Measuring it reveals their joint parity while the encoded data stay in the array. Comparing the result across rounds exposes changes.",
-    fig:"anatomy",label:"One four-body surface check · exploded schematic",
-    takeaway:"The layers separate operations in time. One ancilla reads the parity of four data atoms.",
-    notes:"Let the cover lift and the labels settle before speaking. The four atoms represent one interior surface-code stabilizer and the central dot represents its check ancilla. The drawing separates interaction, measurement and data to make their roles visible. The layers are conceptual; we are not proposing a vertical stack of atoms or four simultaneous CNOTs. Boundary checks can have lower weight.",
-    source:["Surface syndrome circuit","../src/qec_star/qec_codes/surface.py"]
-  },
-  {
-    section:"Hardware",speaker:"Udaya",title:"Where faults enter",
-    heading:"Two-qubit gates dominate the bicycle fault budget.",
-    body:"At physical error probability p = 0.001, we apply depolarizing noise to preparations and gates, flip readout bits, and charge idle atoms during entangling layers. Every bicycle atom participates in each such layer.",
-    fig:"faults",label:"Expected physical faults per logical qubit per round",
-    takeaway:"Doubling only two-qubit noise raises expected faults by 56% for surface and 80% for bicycle.",
-    notes:"Read each column in the figure as a location count divided by the encoded capacity and multiplied by p. The comparison is loss-free and excludes transport noise. Readout and preparation total 0.160 for surface and 0.014 for bicycle. Duration-dependent dephasing is a separate sensitivity scenario. Physical fault counts alone cannot establish logical reliability.",
-    source:["Circuit census · analytic.json","../docs/udaya/figures/analytic.json"]
-  },
-  {
-    section:"Memory",speaker:"Adrian",title:"From syndromes to error rates",
-    heading:"A shot fails if any encoded observable comes back wrong.",
-    body:"Prepare X or Z memory, repeat the syndrome checks for three times the code distance, then read out. PyMatching decodes the surface circuits; Tesseract with beam 5 decodes the bicycle circuit.",
-    fig:"syndrome",label:"Detector history across repeated rounds",
-    takeaway:"Reported rate = failing shots ÷ (retained shots × logical qubits × rounds).",
-    notes:"A detector compares measurements that agree without faults. The diagram shows example detection events, not a sampled shot. Each basis is a separate experiment. The bicycle [[42,6,6]] memory has six logicals and 18 rounds, so divide the block failure fraction by 108. This normalization is the project’s small-error metric. The memory decoder uses the time history; joint MLE later in the talk handles final readouts in the fidelity experiment.",
-    source:["Memory pipeline · simulate.py","../src/qec_star/simulation/simulate.py"]
-  },
-  {
-    section:"Memory",speaker:"Adrian",title:"Distance suppresses memory errors",
-    heading:"Two independent surface runs tell the same story.",
-    body:"At p = 0.001, the Z-memory rate falls from 2.92 × 10⁻⁴ at distance three to 1.37 × 10⁻⁶ at distance seven. Adrian’s independent distance-seven estimate is 1.32 × 10⁻⁶.",
-    fig:"memory",label:"Surface memory · PyMatching · nominal 95% Wilson intervals",
-    takeaway:"The two runs’ intervals overlap at all 12 shared configurations.",
-    notes:"The graph uses Elizabeth’s primary data, with X and Z shown separately and small horizontal offsets for visibility. Each point has about 100 failures. Adrian’s Windows run is a cross-check and is not pooled. The intervals are nominal because collection stops on a target failure count. A distance-nine value at p = 0.001 in the goals analysis is extrapolated from higher p.",
-    source:["Independent run and comparison","../results/adrian/README.md"]
-  },
-  {
-    section:"Memory",speaker:"Adrian",title:"The bicycle measurement",
-    heading:"Rare failures set the sampling time.",
-    body:"The fixed-shot pilot at p = 0.001 saw one X failure and zero Z failures in 6,000 shots per basis. The follow-up measures two higher noise levels on the same six-logical block.",
-    fig:"sweep",label:"[[42,6,6]] memory · failures / shots",
-    takeaway:"A zero count still has a nonzero upper bound. The pilot cannot rank the two memories.",
-    notes:"Udaya’s Mac runs the team’s four requested cells on 12 workers, stopping each at 20 failures or one million shots. The dated snapshot is deliberately frozen for reproducibility. The earlier Z pilot’s two-sided Wilson upper bound is about 5.9 × 10⁻⁶ per logical per round. The 42-data memory block and the 56-data STAR block have the same full-block rate and different capacities. A matched-reliability resource comparison remains open.",
-    source:["Fixed-shot pilot · archived measurements","../results/udaya/validation_tesseract.jsonl"]
-  },
-  {
-    section:"State preparation",speaker:"Elizabeth",title:"Making the rotation state",
-    heading:"A small logical angle comes from a few physical Pauli rotations.",
-    body:"Prepare logical |+⟩ and correct its initial syndrome. Split a logical Z string into M groups, rotate each group, then measure the stabilizers. Keep the attempts that pass the syndrome checks.",
-    fig:"tmr",label:"Transversal multi-rotation · three groups on one logical row",
-    takeaway:"The physical angle θ★ is chosen so that |tan(θ/2)| = tan(θ★/2)ᴹ.",
-    notes:"For the seven-site row we illustrate a 3 + 2 + 2 partition. Each grouped rotation is compiled into a CNOT ladder, an RZ, and its inverse ladder. Clifft samples non-Clifford rotations in the team’s Figure 11 preparation. Acceptance for N simultaneous rotations factors as p_init times p_TMR raised to N. Failed attempts must be repeated.",
-    source:["Figure 11 preparation circuit","../src/qec_star/magic_states/resource_state_preparation.py"]
-  },
-  {
-    section:"State preparation",speaker:"Elizabeth",title:"How often is preparation accepted?",
-    heading:"Preparation quality and preparation yield are separate measurements.",
-    body:"At p = 0.001, the fitted initialization factor is 0.426 for bicycle and 0.326 for surface. The angle-dependent projection cost further reduces the probability of accepting a full attempt.",
-    fig:"accept",label:"Initialization and one-rotation preparation yield",
-    takeaway:"At θ = π/16 and M = 3, the model gives 0.120 versus 0.062 accepted states per syndrome cycle.",
-    notes:"The yield row is for one rotated logical and uses two cycles per bicycle attempt and three per surface attempt. The p_init estimates factor out p_TMR. With two parallel bicycle rotations the reported yield is 0.136 states per cycle; with all eight it falls to 0.018 because all must pass together. Harman’s independent surface check also confirmed the noiseless angle convention.",
-    source:["Acceptance fits and parallel yield","../docs/magic_states/figures/surface_comparison.md"]
-  },
-  {
-    section:"Fidelity estimation",speaker:"Epameinondas",title:"Measuring the rotation error",
-    heading:"Use an ideal partner block to cancel the intended rotation.",
-    body:"Pair the noisy prepared state with the opposite ideal rotation. Apply a transversal CNOT, read one block in X and one in Z, then decode both readouts. The cancellation branch turns residual rotation error into a count.",
-    fig:"estimator",label:"Teleportation-based fidelity estimator · Fig. 10",
-    takeaway:"Infidelity estimate = Xₗ = −1 outcomes among the retained Zₗ = +1 outcomes.",
-    notes:"The state, TMR and syndrome projection on block A are noisy. The partner block, verification CNOT and readout are ideal in this estimator. Discard the branch where the angles add. Joint MLE solves a minimum-weight Pauli problem across both readouts, so a Y error is charged once. This verification CNOT and the noisy teleportation CNOT assumed in the gate cost are distinct.",
-    source:["Figure 10 estimator · fidelity_estimator.py","../src/qec_star/magic_states/fidelity_estimator.py"]
-  },
-  {
-    section:"Fidelity estimation",speaker:"Epameinondas",title:"What changed with joint decoding?",
-    heading:"The bicycle fit moves close to the paper’s value.",
-    body:"With three partitions, we fit the small-angle infidelity to ε = C(3) p |θ|⁴ᐟ³. Re-decoding the same shots lowers the fitted bicycle coefficient from 0.81 to 0.67. The surface coefficient changes only slightly.",
-    fig:"fit",label:"Fitted C(3) · fixed exponent · the same shots per decoder",
-    takeaway:"The surface joint-MLE fit is 0.89 against the paper’s 0.79. The residual gap is unresolved.",
-    notes:"BP+OSD, separate MLE and joint MLE are applied to identical seeded shots within each code in the decoder comparison. At M = 3 the bicycle error counts are 219, 183 and 182 respectively, and the surface counts are 203, 203 and 202. A circuit difference is a hypothesis for the remaining surface gap. We have not established its cause.",
-    source:["Matched-shot decoder comparison","../docs/magic_states/figures/decoder_comparison.md"]
-  },
-  {
-    section:"Teleportation",speaker:"Epameinondas",title:"When the rotation has the wrong sign",
-    heading:"One more injection can correct the sign.",
-    body:"Teleporting a prepared state applies either +θ or −θ with equal probability. After −θ, request a 2θ correction. Another wrong sign leads to a 4θ request. Each extra level is reached half as often.",
-    fig:"ladder",label:"Repeat-until-success ladder · before Clifford folding",
-    takeaway:"One logical rotation visits two levels on average in the ideal untruncated sign ladder.",
-    notes:"Wrong-sign compensation works because −θ + 2θ = θ. The implementation folds each requested angle onto free Clifford rotations. Bicycle folds by π, surface by π/2 and charges the transversal S error where appropriate. The probability of reaching level j is 2⁻ʲ. Eight logical ladders running together have an expected maximum depth of 4.42 levels.",
-    source:["Repeat-until-success gate model","../src/qec_star/magic_states/rus.py"]
-  },
-  {
-    section:"Gate comparison",speaker:"Harman",title:"The cost of one small rotation",
-    heading:"Fewer cycles can still mean comparable wall time.",
-    body:"At θ = 0.01 radians and p = 0.001, the bicycle gate has lower estimated error and uses 13.2 syndrome cycles. Each of those cycles takes twice as long in the hardware model.",
-    fig:"gate",label:"Expected RZ cost using the team’s joint-MLE fits",
-    takeaway:"Converting cycles to time gives 26.4 ms for bicycle and 24.0 ms for surface.",
-    notes:"These are model expectations, not direct hardware measurements. Teleportation CNOT errors come from the paper: 10⁻⁷ bicycle and 4 × 10⁻⁶ surface. We assume one extra syndrome cycle per teleportation. The resulting small-angle error floors are about 2 × 10⁻⁷ and 8 × 10⁻⁶. Noisy teleportation gates would need separate validation.",
-    source:["Gate estimates and assumptions","../docs/magic_states/figures/rus_summary.md"]
-  },
-  {
-    section:"System resources",speaker:"Udaya",title:"From memory to a full STAR machine",
-    heading:"Factories spend atoms to buy rotation throughput.",
-    body:"Memory alone takes 896 bicycle atoms or 10,304 surface atoms for 64 logical qubits. The full Ising calculation adds rotation factories. The bicycle design also runs two instances side by side.",
-    fig:"factory",label:"8 × 8 Ising workload · estimated factory trade-off",
-    takeaway:"The bicycle model spans 1,904–3,584 atoms and 7.1–103.3 seconds per shot. The paper reports 8–116 seconds.",
-    notes:"The resource sweep uses paper rotation fits, assumed factory sizes, one cycle per Clifford layer and zero added shift cycles. A bicycle factory shares four slots per instance; a surface factory has one. Time per shot is throughput-normalized across the two bicycle instances. Full-system endpoint footprint ratios are 5.53× at one factory per architecture and 5.79× at full provisioning. The memory-only 11.5× space ratio becomes 5.75× in atom-seconds per syndrome round under the assumed times.",
-    source:["End-to-end factory sweep","../src/qec_star/magic_states/end_to_end.py"]
-  },
-  {
-    section:"Conclusions",speaker:"Adrian",title:"What survives at circuit scale?",
-    heading:"Bicycle STAR saves atoms in this workload. The error budget is a harder test.",
-    body:"Combining 14,080 rotation errors and 28,160 Clifford errors gives a bicycle circuit error of 0.424 using paper fits. The surface estimate is 0.530. The paper reports 0.43 and 0.46 in its main text.",
-    fig:"budget",label:"Modeled failure probability · independent gate errors",
-    takeaway:"The next checks are matched memory reliability, the surface injection fit, and transport and loss on hardware.",
-    notes:"Conclude that the most robust result is the exact storage advantage at the named code sizes, followed by the close bicycle injection fit. Gate failure probabilities combine as 1 − product(1 − pᵢ). The full resource projection depends on hardware cycle times, factories, logical Clifford errors and parallelism. Fermi–Hubbard is also benchmarked in the paper; our reconstructed gate counts and factory sweep here are for TFIM. Invite questions about which assumptions would change the comparison.",
-    source:["Algorithm error budget · error_budget.py","../src/qec_star/magic_states/error_budget.py"]
-  }
-];
+// Six consecutive slides per speaker. Each scene selects its own page composition.
+const references = {
+  paper:["R. Ismail et al. (2026). Fast and Parallel High-Rate STAR Architecture for Megaquop Quantum Simulation.","https://arxiv.org/html/2606.25011v1"],
+  tfim:["Ising model and logical gate counts","../src/qec_star/magic_states/tfim.py"],
+  code:["Bicycle-chain construction and row logicals","../notes/02-bicycle-chain-findings.md"],
+  resources:["Atom, cycle and fault accounting","../docs/udaya/RESULTS.md"],
+  circuit:["Rotated surface-code syndrome circuit","../src/qec_star/qec_codes/surface.py"],
+  prep:["Noisy resource-state preparation","../src/qec_star/magic_states/resource_state_preparation.py"],
+  accept:["Preparation acceptance and parallel yield","../docs/magic_states/figures/surface_comparison.md"],
+  model:["Analytical state-injection model","../src/qec_star/magic_states/star.py"],
+  estimate:["Teleportation fidelity estimator","../src/qec_star/magic_states/fidelity_estimator.py"],
+  decode:["Matched-shot readout decoder comparison","../docs/magic_states/figures/decoder_comparison.md"],
+  rus:["Repeat-until-success gate estimates","../docs/magic_states/figures/rus_summary.md"],
+  memory:["Surface memory sweep and intervals","../docs/sim/summary.md"],
+  pilot:["Fixed-shot bicycle memory pilot","../results/udaya/validation_tesseract.jsonl"],
+  cross:["Independent memory cross-check","../results/adrian/README.md"],
+  pipeline:["Sinter memory experiment and stopping rule","../src/qec_star/simulation/simulate.py"],
+  factories:["Factory-count and runtime model","../src/qec_star/magic_states/end_to_end.py"],
+  budget:["Ising circuit error budget","../src/qec_star/magic_states/error_budget.py"],
+  style:["Dan Hollick. Making Software. Visual and motion reference.","https://www.makingsoftware.com/"]
+};
+const slides = [];
+function chapter(speaker, section, entries) {
+  for (const [layout,title,lead,scene,caption,notes,source] of entries)
+    slides.push({speaker,section,layout,title,lead,scene,caption,notes,source:references[source]});
+}
+chapter("Harman","The workload",[
+ ["cover","Building STAR","How many physical atoms does it take to rotate <mark>one logical spin</mark>?","stack","A spin simulation, an error-correcting code and the atoms beneath it.",
+  "STAR stands for Space-Time efficient Analog Rotation. We compare distance-nine rotated surface code with a distance-six bicycle chain. Follow the same Ising calculation through compilation, hardware, state preparation, teleportation and finally evidence about error and cost. The exploded layers show levels of description.","paper"],
+ ["atlas","One spin on every site","A transverse field rotates each spin. The Ising interaction couples each pair of nearest neighbors.","ising","Periodic boundaries give each of the 64 sites four neighbors. The drawing omits wraparound bonds.",
+  "Use the drawing to distinguish the site and bond terms. In our convention H = −g ΣXᵢ − J ΣZᵢZⱼ, with g = J = 1 and a periodic 8 × 8 square lattice. Dividing the four incidences per site by two counts each bond once.","tfim"],
+ ["strip","Turn spin couplings into gates","A parity computation lets the same small Z rotation implement a two-spin interaction.","compile","Read the circuit left to right. The second CNOT uncomputes the parity.",
+  "A CNOT conjugates target Z into control Z times target Z. Sandwiching a target rotation between two CNOTs therefore rotates about ZZ. A Hadamard on either side of RZ gives RX for a field term. One small-angle gate plus two Clifford gates suffices in either case.","tfim"],
+ ["ledger","Count the rotations","At the paper’s <mark>73-step</mark> operating point, the compiler merges adjacent half field layers.","gatecount","The two end layers have half the field angle. Counting each still costs one rotation per site.",
+  "There are 128 bond terms and 64 field terms. Seventy-three bond layers contribute 9,344 rotations and seventy-four field layers contribute 4,736. Each rotation requires two Clifford gates. The paper’s reported step count uses a 0.1% relative tolerance on the Trotter bound; a strict bound yields 74 steps.","tfim"],
+ ["wide","A code with room for eight","Two rectangular arrays form the bicycle block. Their <mark>eight disjoint rows</mark> support eight logical Z operators.","rows","Each row spans seven data atoms. A cyclic row shift permutes logical labels and preserves the checks.",
+  "The [[56,8,6]] code has 56 data qubits, eight encoded qubits, and distance six. Hₓ and H𝓏 are the same rank-24 check matrix. Each logical row is length seven; the code distance is the minimum over all nontrivial logical representatives. The proposed atom array can carry out the required row shifts.","code"],
+ ["compare","Two ways to encode a register","One surface patch protects a single logical qubit. A bicycle block protects several logical qubits together.","codes","We use these two operating points throughout the STAR comparison.",
+  "For the surface baseline d = 9 gives 81 data atoms. For the CSS bicycle code, k = n − rank(Hₓ) − rank(H𝓏) = 56 − 24 − 24 = 8. The local surface checks have weight up to four; bicycle checks have weight eight. Ask Udaya what those checks cost in real atoms and cycle time.","code"]
+]);
+chapter("Udaya","Hardware and noise",[
+ ["compare","Count every atom in a block","Ancillas measure the checks and occupy physical sites. Include them before dividing by logical capacity.","blocks","At full occupancy, the bicycle block needs 14 physical atoms per encoded qubit.",
+  "We allocate one ancilla per measured check, including dependent checks. Surface uses 81 data atoms and 80 ancillas. Bicycle uses 56 of each. Whole-block allocation matters when the workload does not fill the last block. These counts exclude factories and routing spares.","resources"],
+ ["atlas","Inside a syndrome round","A check ancilla visits four neighboring data atoms and carries their joint parity into readout.","anatomy","One interior surface stabilizer. The exploded drawing separates operations in time.",
+  "The ancilla interacts with four data qubits in a scheduled sequence. It is then measured. The data remain encoded, and comparing results across rounds reveals changes. Boundary checks can have lower weight. The drawing is a schematic of roles, not a proposed three-dimensional physical stack.","circuit"],
+ ["strip","Follow one round of noise","Both circuits use <mark>p = 0.001</mark> for the baseline. The model inserts faults at specific circuit locations.","noise","Loss-free circuit model. Idle noise is charged during entangling layers.",
+  "Preparation and gates receive depolarizing noise. Readout has a bit-flip probability, and inactive atoms during entangling layers receive idle noise. The baseline leaves out loss and transport noise. Timing-dependent dephasing belongs to a separate sensitivity analysis.","resources"],
+ ["chart","Where faults accumulate","Count noisy locations, multiply by p, then divide by the number of logical qubits in the block.","faults","Expected physical faults per logical qubit per round. Decoding is needed to estimate logical failure.",
+  "For surface, 288 two-qubit gates, 80 preparations, 80 measurements and 68 idles give 0.516 expected faults. For bicycle, 448 two-qubit gates, 56 preparations and 56 measurements across eight logicals give 0.070. If only two-qubit noise doubles, the totals rise by 55.8% and 80% respectively.","resources"],
+ ["instrument","How many blocks fit the workload?","Choose a register size. A partly filled bicycle block still requires all 112 atoms.","allocation","Memory only. Counts include data and check ancillas for complete blocks.",
+  "Move between one, nine and 64 logical qubits. At nine, the bicycle register uses two blocks and leaves seven slots empty. At 64, all eight bicycle blocks are full. The surface side always allocates one patch per logical. This explains why a quoted memory ratio must include workload size.","resources"],
+ ["ledger","A smaller memory can take a longer round","Surface uses four entangling layers per round. Bicycle uses eight. The paper assigns them <u>1 ms and 2 ms</u>, respectively.","spacetime","At 64 logical qubits the memory-only footprint ratio is 11.5× and the atom-time ratio per round is 5.75×.",
+  "Multiply atom count by cycle time: surface uses 10,304 atom-ms per round, bicycle uses 1,792. Cycle durations are hardware assumptions. An equal-duration or equal-reliability comparison would answer a different question. The next section follows the same checks into state preparation.","resources"]
+]);
+chapter("Elizabeth","Preparing rotation states",[
+ ["poster","Prepare the rotation off the data","STAR first prepares an auxiliary logical state. A later teleportation consumes that state to rotate the data.","state","A resource state can be prepared and verified while the data register waits.",
+  "Start from the logical plus state, an equal superposition of logical zero and one. The relative phase after RZ carries the desired angle. The actual preparation protocol has a known sign convention, which the verification circuit accounts for. We will track its probability of acceptance separately from its infidelity.","prep"],
+ ["wide","Split one logical string into three","Seven physical Z operators form one logical row. Partition that row into <mark>3 + 2 + 2</mark> neighboring sites.","tmr","Brackets identify the three Pauli products rotated during transversal multi-rotation.",
+  "For m = 7 and partition count M = 3 the compiler distributes sites as 3, 2 and 2. Each group rotation can be compiled with a CNOT ladder, an RZ and the inverse ladder. Projection back into the codespace selects the desired logical operation up to its known sign.","prep"],
+ ["ledger","Which physical angle gives the logical angle?","The group rotation uses a larger angle. Projection combines the three groups to produce the requested logical rotation.","angle","Worked example for one logical row, with angles in radians.",
+  "The magnitude relation is |tan(θ/2)| = tan(θ★/2)ᴹ in the positive-angle regime. Invert it, then substitute θ = π/16 and M = 3 to get 0.8653 radians. That value is assigned to each group, not divided equally among the seven individual atoms.","model"],
+ ["process","Keep or repeat the preparation","A shot must pass initialization and the rotation projection. Rotating several rows together makes every row’s projection matter.","projection","Loss-free factorization for N simultaneously rotated logical qubits.",
+  "Prepare |+⟩, correct the initial syndrome, perform the grouped rotations and extract checks again. Reject an inconsistent syndrome. The analytic factorization is s_N = p_init times p_TMR to the N. At π/16 and M = 3, p_TMR is approximately 0.56535. Clifft samples non-Clifford rotations in the full circuit.","accept"],
+ ["compare","How often does one attempt succeed?","At θ = π/16, <mark>full acceptance</mark> includes both initialization and the rotation projection.","acceptance","Team initialization factors and per-attempt yields at p = 0.001, M = 3 and N = 1.",
+  "The measured p_init values are 0.4257 and 0.3264, versus paper values 0.4294 and 0.2967. Multiply by p_TMR before dividing by syndrome cycles. Rounded single-rotation yields are 0.120 and 0.062 accepted states per cycle. These numbers describe yield before the later fidelity estimator’s cancellation branch.","accept"],
+ ["instrument","When does parallel preparation help?","Add simultaneously rotated rows. Each success returns more states, but the attempt succeeds only if <u>every row passes</u>.","yield","Expected accepted rotation states per bicycle syndrome cycle, before the fidelity measurement.",
+  "This instrument uses p_init = 0.4257, the analytic p_TMR at π/16 and two cycles per attempt. N = 1 gives 0.120, N = 2 gives 0.136 and N = 8 gives about 0.018. The best choice depends on angle, noise and which resource is scarce. Epameinondas will now measure the errors among accepted states.","accept"]
+]);
+chapter("Epameinondas","Fidelity and teleportation",[
+ ["atlas","Cancel the ideal rotation","Pair a noisy resource state with an ideally prepared partner. On one measurement branch their target phases cancel.","estimator","An ideal transversal CNOT links the two blocks in this fidelity test.",
+  "Block A is noisy through TMR and projection. Block B supplies the ideal opposite signed phase. After the CNOT we measure A in X and B in Z, decode the readouts and keep Z_L = +1. In that branch an ideal resource has X_L = +1. In the other branch the rotations add.","estimate"],
+ ["ledger","An error rate needs the right denominator","Count incorrect X readouts <u>among retained shots</u>. Rejected preparations and the other teleportation branch do not enter the denominator.","conditional","N denotes counts of decoded outcomes in the fidelity estimator.",
+  "First postselect on successful preparation, then retain the cancellation outcome of the Z measurement. Among those shots count the opposite X result. This conditional probability estimates the resource-state infidelity. The preparation yield and this conditional error are both needed to cost a gate.","estimate"],
+ ["compare","What joint decoding recovers","On identical seeded shots, a joint decoder counts a physical Y as one Pauli error across the two readouts.","fits","Fitted C(3) at the small-angle exponent 4/3. The remaining surface discrepancy is unresolved.",
+  "Separate most-likely-error (MLE) decoding treats the X and Z components independently. Joint decoding minimizes Pauli weight across both. In the matched-shot study, bicycle counts drop from 219 errors with BP+OSD to 182 with joint MLE. Surface moves from 203 to 202. The primary fit is a coefficient, not a probability.","decode"],
+ ["process","Correct a wrong-sign teleportation","The resource applies +θ or −θ with equal probability. After a wrong sign, double the requested angle to repair it.","ladder","Idealized correction sequence before folding the angle onto free Clifford rotations.",
+  "Starting from −θ, a successful +2θ correction produces the desired net +θ. If the second attempt also has the wrong sign, the accumulated angle is −3θ and the next correction is +4θ. The probabilities of reaching the first three levels are 1, one half and one quarter.","rus"],
+ ["ledger","Price the retries","A successful rotation may require several preparation attempts at each ladder level. Weight that level’s cost by the probability of reaching it.","retrycost","Sum over injection levels I. sⱼ is the success probability at level j. Teleportation adds one syndrome cycle.",
+  "Here s_j is preparation success for the residual angle, so 1/s_j is the mean number of attempts. The sum shown applies to levels requiring injection, with free folded Clifford endpoints treated separately in the implementation. Required levels are reached with probability 2⁻ʲ. For the ideal infinite sign ladder their expected number sums to two.","rus"],
+ ["compare","From cycles to milliseconds","At θ = 0.01 rad, bicycle needs <mark>13.2 cycles</mark> per logical rotation. Convert both codes’ cycles to the same unit.","gatecost","Expected gate cost from team joint-MLE fits, with the paper’s teleportation-CNOT errors.",
+  "The bicycle gate error is 2.93 × 10⁻⁵ and surface 4.21 × 10⁻⁵. With 2 ms bicycle and 1 ms surface cycles the times are 26.4 and 24.0 ms. Teleportation CNOT errors are assumed from the paper, 10⁻⁷ for bicycle and 4 × 10⁻⁶ for surface. The small-angle model floors are about 2 × 10⁻⁷ and 8 × 10⁻⁶. Adrian will now distinguish these modeled gates from measured memory experiments.","rus"]
+]);
+chapter("Adrian","Evidence and system cost",[
+ ["atlas","Read a memory experiment","Prepare X or Z memory, measure three rounds per unit of distance, and decode the detector history. A shot fails when any logical observable is wrong.","syndrome","PyMatching decodes surface memory. Tesseract with beam 5 decodes the bicycle run.",
+  "This decoder sees repeated syndrome history; the fidelity decoder in the previous section sees final readouts. Let F be failures, S retained shots, k logical qubits and R rounds. The project reports F/(S k R), a normalization appropriate to its rare-error comparison. For the six-logical, distance-six bicycle memory, kR = 108.","pipeline"],
+ ["chart","More distance suppresses memory errors","At p = 0.001, surface Z-memory falls by about <mark>210×</mark> between distances three and seven.","memory","Primary surface sweep. Bars are nominal 95% Wilson intervals; X and Z points are offset for legibility.",
+  "At distance seven, 100 Z failures in 3,472,657 shots over 21 rounds give 1.37 × 10⁻⁶ per logical per round. The independent Z estimate is 1.32 × 10⁻⁶. The two surface runs’ intervals overlap at all twelve shared configurations. Failure-count stopping makes these intervals nominal.","memory"],
+ ["ledger","What can zero failures tell us?","At p = 0.001 the fixed-shot bicycle pilot saw <mark>0 / 6,000</mark> Z failures and 1 / 6,000 X failures.","bound","Two-sided 95% Wilson upper endpoint, converted to the project’s per-logical, per-round metric.",
+  "At zero observed events the Wilson upper endpoint is z²/(S + z²), with z ≈ 1.96. Divide by 6 logicals and 18 rounds. The resulting bound lies above the measured d = 7 surface rate, so those Z-memory measurements do not establish which code has lower logical error.","pilot"],
+ ["data","The four bicycle measurements","The follow-up samples [[42,6,6]] at two higher noise levels, separately in X and Z memory.","sweep","Each cell stops at 20 failures or one million shots. The table is a dated snapshot.",
+  "Read the raw failure and shot counts together. Each configuration has its own stopping time. Do not pool bases or compare this six-logical memory cell with a published eight-logical gate error. The displayed counts are fixed for this version of the talk.","pipeline"],
+ ["chart","Factories trade atoms for time","On the 8 × 8 Ising workload, adding bicycle factories moves the modeled system from 103.3 to 7.1 seconds per shot.","factory","The bicycle design runs two instances in parallel. Times are throughput-normalized per shot.",
+  "The endpoint counts are 1,904 and 3,584 atoms for bicycle, versus 10,530 and 20,736 for surface. The paper reports 8–116 seconds for bicycle. Our sweep uses paper rotation fits, assumed factory sizes, one cycle per Clifford layer and zero added shift cycles. These are conditional system estimates.","factories"],
+ ["verdict","Where the comparison stands","Bicycle STAR reduces the modeled footprint by <mark>about 5.5×</mark> at the one-factory endpoint. The remaining uncertainty is whether the two hardware implementations can deliver the assumed error rates.","budget","Full Ising circuit error, using paper fits and independent gate failures.",
+  "For the loss-free 73-step Ising workload, the model combines rotation and Clifford failure probabilities multiplicatively. Bicycle gives 0.424 versus 0.43 in the paper; surface gives 0.530 versus 0.46 in its main text. Rounded component values on screen can shift the final digit. Key follow-ups are matched memory reliability, the surface injection fit, and validation under loss and transport.","budget"]
+]);
+chapter("All five presenters","Sources",[
+ ["references","References","Primary paper, team measurements and the implementations behind the calculations.","references","",
+  "Use the links to trace an assumption or result. The referenced project paths use the merged implementation used for this analysis. Each technical slide also links directly to its own source in the notes.","paper"]
+]);

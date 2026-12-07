@@ -1,0 +1,28 @@
+hamiltonian | H=-g\sum_{i}X_i-J\sum_{\langle i,j\rangle}Z_iZ_j
+rx | R_X(\theta)=H_{\mathrm{Had}}R_Z(\theta)H_{\mathrm{Had}}
+rzz | R_{ZZ}(\theta)=\mathrm{CNOT}\,[I\otimes R_Z(\theta)]\,\mathrm{CNOT}
+rotations | 128\times73+64\times74=14{,}080
+cliffords | 2\times14{,}080=28{,}160
+css | k=n-\mathrm{rank}(H_X)-\mathrm{rank}(H_Z)
+rank | 56-24-24=8
+surface_atoms | 9^2+(9^2-1)=161
+bike_atoms | 56+56=112
+ratio | \frac{10{,}304}{896}=11.5
+ratio_time | \frac{10{,}304\times1\,\mathrm{ms}}{896\times2\,\mathrm{ms}}=5.75
+faults_s | 10^{-3}(288+80+80+68)=0.516
+faults_b | \frac{10^{-3}(448+56+56)}{8}=0.070
+magic | |m_{\theta}\rangle=R_Z(\theta)|+\rangle_L
+physical | \theta^\star=2\arctan\!\left[\tan^{1/M}\!\left(\frac{\theta}{2}\right)\right]
+physical_result | \theta^\star\approx0.8653\,\mathrm{rad}
+ptmr | p_{\mathrm{TMR}}=\left[\sin^{2/M}\!\left(\frac{\theta}{2}\right)+\cos^{2/M}\!\left(\frac{\theta}{2}\right)\right]^{-M}
+accept | s_N=p_{\mathrm{init}}\,p_{\mathrm{TMR}}^N
+yield | Y_N=\frac{N\,s_N}{c_{\mathrm{attempt}}}
+fidelity | \widehat{\varepsilon}=\frac{N(Z_L=+1,\ X_L=-1)}{N(Z_L=+1)}
+c3 | \varepsilon(\theta,M=3)\approx C(3)\,p\,|\theta|^{4/3}
+depth | \mathbb E[L]=\sum_{j=0}^{\infty}2^{-j}=2
+rus_cycles | \mathbb E[C]=\sum_{j\in\mathcal I}2^{-j}\!\left(\frac{c_{\mathrm{attempt}}}{s_j}+c_{\mathrm{teleport}}\right)
+memory | \widehat{r}=\frac{F}{S\,k\,R}
+measured | \frac{100}{3{,}472{,}657\times1\times21}\approx1.37\times10^{-6}
+bound | p_U=\frac{1.96^2}{6{,}000+1.96^2}\approx6.40\times10^{-4}
+model | \varepsilon_{\mathrm{gate}}=1-(1-\varepsilon_{R_Z})(1-\varepsilon_{\mathrm{Cliff}})
+bound_rate | \frac{p_U}{6\times18}\approx5.92\times10^{-6}
