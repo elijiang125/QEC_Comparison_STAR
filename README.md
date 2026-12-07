@@ -66,14 +66,21 @@ for `hardware validate`.
 | BP+OSD vs MLE | `python -m qec_star.magic_states.decoder_comparison run` then `... plot` | ~40 min |
 | Figs. 18-19, RUS gate | `python -m qec_star.magic_states.c4_figures` | seconds |
 | Atom and timing accounting | `python -m qec_star.hardware --logical-count 64` | seconds |
-| Memory curves (proposal Q1) | `python -m qec_star.simulation.simulate run --surface --bicycle --p ... --out results/sim/memory.csv` | see below |
+| Memory curves, surface (proposal Q1) | `python -m qec_star.simulation.simulate run --surface --p ... --out results/memory/surface.csv` | minutes; already in `results/memory/surface.csv` |
+| Memory curves, bicycle (proposal Q1) | `python -m qec_star.simulation.simulate run --bicycle 3x7 --bicycle-decoder tesseract --p 1.8e-3 3.2e-3 --max-errors 20 --workers 12 --out results/memory/bicycle.csv` | hours; see below |
 
 Results are already in `results/`, so the `plot` commands work without rerunning.
 
 ## Open items
 
-- **Memory sweep.** At p = 3×10⁻³ the bicycle codes fail most shots and BP+OSD (order 10) takes
-  ~90 s per shot; run them near p = 10⁻³ instead.
+- **Memory sweep.** The surface code is done (`results/memory/surface.csv`). The bicycle codes need
+  `--bicycle-decoder tesseract` (macOS/Linux; `pip install -e '.[tesseract]'`): BP+OSD (order 10)
+  takes ~40 s per shot for [[42,6,6]] at p = 10⁻³ and ~3 min for [[66,6,8]], against ~1.3 s with
+  Tesseract, and failures there are ~1 in 10⁴ shots. The command above samples p = 1.8×10⁻³ and
+  3.2×10⁻³, where failures are more common; `magic_states/measure.memory_rate` can fit through them
+  to p = 10⁻³, as `simulation/objectives.py` does for surface d = 9 (objectives.py still uses the
+  paper's value for the bicycle chain). Adding `--p 1e-3` measures that point directly but takes
+  much longer. Results save as they come in; rerunning the same command resumes.
 - **Surface C(3)** is 13% above the paper with every decoder, so the gap is in the circuit
   (likely the TMR ladder construction), not the decoder.
 - C(4)-C(7) for the bicycle chain were fitted with BP+OSD; rerunning with `decoder="mle_joint"`

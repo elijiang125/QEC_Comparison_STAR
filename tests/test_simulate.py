@@ -5,11 +5,18 @@ The one end-to-end test decodes a one-round bicycle-chain circuit (BP+OSD) and
 a small repetition code (PyMatching) for a few shots on one worker. The test
 that logical error falls with surface-code distance (proposal item 2b) samples
 real data and is marked slow: run it with `pytest -m slow`.
+
+The Tesseract option is checked here with a stand-in for the decoder, so the
+wiring is tested on every machine. The two tests that need the real
+`tesseract-decoder` (macOS or Linux) skip where it is not installed.
 """
 import hashlib
 import json
+import sys
+import types
 from pathlib import Path
 
+import numpy as np
 import pytest
 import sinter
 import stim
@@ -20,10 +27,11 @@ from qec_star.hardware.experiments import load_records, wilson_interval
 RESULTS = Path(__file__).parent.parent / "results" / "udaya"
 
 
-def fake_stats(family, params, basis, p, shots, errors):
+def fake_stats(family, params, basis, p, shots, errors, decoder=None):
     """A sinter result row, as if `collect` had produced it (no sampling)."""
     code = sim.Code(family, params)
-    return sinter.TaskStats(strong_id=f"{code.name}-{basis}-{p}", decoder=code.decoder,
+    decoder = code.decoder if decoder is None else decoder
+    return sinter.TaskStats(strong_id=f"{code.name}-{basis}-{p}-{decoder}", decoder=decoder,
                             json_metadata=sim.metadata(code, basis, p, code.default_rounds),
                             shots=shots, errors=errors, seconds=1.0)
 
@@ -180,6 +188,114 @@ def test_collect_decodes_and_resumes(tmp_path):
     assert sum(s.shots for s in sinter.read_stats_from_csv_files(out)) == sum(s.shots for s in first)
     again = sim.collect([bicycle, pymatching], out, workers=1, max_shots=40, max_errors=None)
     assert {s.strong_id: s.shots for s in again} == {s.strong_id: s.shots for s in first}
+
+
+# ---------- the Tesseract option for the bicycle chain ----------
+
+TESSERACT_CONFIGS = []
+
+
+class FakeTesseract:
+    """Stands in for `tesseract_decoder.tesseract`: predicts observable j = detection event j."""
+
+    class TesseractConfig:
+        def __init__(self, dem, **settings):
+            TESSERACT_CONFIGS.append(settings)
+            self.dem = dem
+
+    class TesseractDecoder:
+        def __init__(self, config):
+            self.num_observables = config.dem.num_observables
+
+        def decode(self, dets):
+            assert dets.dtype == bool
+            return list(dets[:self.num_observables]) + [True]      # one extra entry: the wrapper trims it
+
+
+def test_tesseract_uses_the_validated_settings():
+    assert sim.TESSERACT_SETTINGS == {"det_beam": 5, "pqlimit": 200_000}    # docs/udaya/VALIDATION.md
+    assert sim.TESSERACT == "tesseract_beam5"
+    assert sim.BICYCLE_DECODERS == {"bposd": sim.BPOSD, "tesseract": sim.TESSERACT}
+
+
+def test_tasks_can_decode_the_bicycle_chain_with_tesseract():
+    codes = [sim.Code("surface", (3,)), sim.Code("bicycle", (3, 7))]
+    tasks = sim.make_tasks(codes, [1e-3], bases=("Z",), rounds=2, bicycle_decoder=sim.TESSERACT)
+    by_family = {task.json_metadata["family"]: task for task in tasks}
+    assert by_family["surface"].decoder == "pymatching"                    # surface codes keep PyMatching
+    assert by_family["bicycle"].decoder == sim.TESSERACT
+    assert max(_component_sizes(by_family["bicycle"].detector_error_model)) > 2   # hyperedges kept whole
+    with pytest.raises(ValueError):
+        sim.make_task(codes[1], "Z", 1e-3, rounds=1, decoder="mwpf")
+
+
+def test_tesseract_wrapper_packs_predictions_for_sinter(monkeypatch):
+    from qec_star.simulation.tesseract_sinter import TesseractDecoder
+    monkeypatch.setitem(sys.modules, "tesseract_decoder", types.SimpleNamespace(tesseract=FakeTesseract))
+    # 10 detectors and 10 observables, so both span two bytes when bit-packed.
+    dem = stim.DetectorErrorModel("\n".join(f"error(0.1) D{i} L{i}" for i in range(10)))
+    compiled = TesseractDecoder(**sim.TESSERACT_SETTINGS).compile_decoder_for_dem(dem=dem)
+    assert TESSERACT_CONFIGS[-1] == sim.TESSERACT_SETTINGS
+    dets = np.random.default_rng(0).integers(0, 2, (7, 10)).astype(bool)
+    out = compiled.decode_shots_bit_packed(
+        bit_packed_detection_event_data=np.packbits(dets, axis=1, bitorder="little"))
+    assert out.dtype == np.uint8 and out.shape == (7, 2)
+    assert np.array_equal(np.unpackbits(out, axis=1, count=10, bitorder="little").astype(bool), dets)
+
+
+def test_command_line_picks_the_bicycle_decoder(monkeypatch, tmp_path):
+    used = []
+    monkeypatch.setattr(sim, "collect", lambda tasks, out, **kw: used.append({t.decoder for t in tasks}))
+    argv = ["run", "--surface", "3", "--bicycle", "3x7", "--bases", "Z", "--p", "1e-3", "--rounds", "1",
+            "--out", str(tmp_path / "x.csv")]
+    sim.main(argv)
+    sim.main(argv + ["--bicycle-decoder", "tesseract"])
+    assert used == [{"pymatching", sim.BPOSD}, {"pymatching", sim.TESSERACT}]
+
+
+def test_missing_tesseract_stops_before_sampling(monkeypatch, tmp_path):
+    monkeypatch.setitem(sys.modules, "tesseract_decoder", None)             # as on Windows: not installed
+    out = tmp_path / "bicycle.csv"
+    with pytest.raises(ImportError, match="pip install tesseract-decoder"):
+        sim.main(["run", "--bicycle", "3x7", "--bicycle-decoder", "tesseract", "--bases", "Z",
+                  "--p", "1e-3", "--rounds", "1", "--out", str(out)])
+    assert not out.exists()
+
+
+def test_figures_name_the_decoder_actually_used(tmp_path):
+    assert sim.legend_label("surface", ["pymatching"]) == "surface code (PyMatching)"
+    assert sim.legend_label("bicycle", [sim.TESSERACT]) == "bicycle chain (Tesseract)"
+    assert sim.legend_label("bicycle", [sim.BPOSD, sim.TESSERACT, sim.TESSERACT]) == "bicycle chain (BP+OSD, Tesseract)"
+    # The same code decoded two ways is two series, each labelled with its decoder.
+    stats = [fake_stats("bicycle", (3, 7), "Z", p, 10_000, e, decoder=d)
+             for d, errs in [(sim.BPOSD, (30, 90)), (sim.TESSERACT, (20, 60))] for p, e in zip((2e-3, 3e-3), errs)]
+    points = sim.summarize(stats)
+    assert {sim._point_label(q, points) for q in points} == {"[[42,6,6]] (BP+OSD)", "[[42,6,6]] (Tesseract)"}
+    assert sim.plot_curves(points, tmp_path / "curves.png").stat().st_size > 10_000
+    assert sim.plot_vs_atoms(points, 2e-3, tmp_path / "atoms.png").stat().st_size > 10_000
+
+
+def test_tesseract_wrapper_matches_the_validated_predictor():
+    """Needs tesseract-decoder: the sinter wrapper agrees shot for shot with hardware.experiments.predictor."""
+    pytest.importorskip("tesseract_decoder")
+    from qec_star.hardware.experiments import DECODERS, predictor
+    from qec_star.simulation.tesseract_sinter import TesseractDecoder
+    task = sim.make_task(sim.Code("bicycle", (3, 7)), "Z", 3e-3, rounds=2, decoder=sim.TESSERACT)
+    dets = task.circuit.compile_detector_sampler(seed=4).sample(30)
+    compiled = TesseractDecoder(**sim.TESSERACT_SETTINGS).compile_decoder_for_dem(dem=task.detector_error_model)
+    out = compiled.decode_shots_bit_packed(
+        bit_packed_detection_event_data=np.packbits(dets, axis=1, bitorder="little"))
+    got = np.unpackbits(out, axis=1, count=task.circuit.num_observables, bitorder="little")
+    predict = predictor(task.circuit, DECODERS["tesseract"])
+    assert np.array_equal(got, np.array([predict(d) for d in dets]))
+
+
+def test_collect_runs_tesseract_end_to_end(tmp_path):
+    """Needs tesseract-decoder: sinter samples, decodes in a worker process and records the decoder."""
+    pytest.importorskip("tesseract_decoder")
+    task = sim.make_task(sim.Code("bicycle", (3, 7)), "Z", 1e-3, rounds=1, decoder=sim.TESSERACT)
+    stats = sim.collect([task], tmp_path / "t.csv", workers=1, max_shots=20, max_errors=None)
+    assert [s.decoder for s in stats] == [sim.TESSERACT] and stats[0].shots >= 20
 
 
 # ---------- proposal item 2b (slow: samples real data) ----------

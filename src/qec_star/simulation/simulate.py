@@ -19,18 +19,30 @@ Benchmark conventions (proposal item 1). They are all set in this file:
              i.e. error per logical qubit per round. To first order in the
              rate it equals the exact per-round rate, and it assumes nothing
              about how the k logical qubits of one block are correlated.
-  decoders   PyMatching for the surface code; BP+OSD for the bicycle chain
-             (item 3c), with the settings that passed the low-weight fault
-             check in docs/udaya/VALIDATION.md (BP+OSD-0 failed it). The two
-             codes use different decoders, which is disclosed (item 1d).
+  decoders   PyMatching for the surface code. For the bicycle chain, BP+OSD
+             (item 3c) with the settings that passed the low-weight fault
+             check in docs/udaya/VALIDATION.md (BP+OSD-0 failed it), or, with
+             --bicycle-decoder tesseract, Tesseract with the settings validated
+             there. On the 18-round [[42,6,6]] circuit at p = 1e-3, BP+OSD at
+             these settings takes ~40 s per shot on one core and Tesseract
+             ~1.3 s, so Tesseract is the practical choice for sweeps. It needs
+             `pip install tesseract-decoder`, which has no Windows build. The
+             decoder is recorded in every result row and named in the figures
+             (item 1d).
   atoms      data qubits + one ancilla per check, in whole blocks (item 1c).
 
 Usage
 -----
-    python -m qec_star.simulate run --surface --p 2e-3 3e-3 5e-3 --out results/sim/surface.csv
-    python -m qec_star.simulate run --bicycle --p 3e-3 5e-3 --out results/sim/bicycle.csv
-    python -m qec_star.simulate summary results/sim/surface.csv results/sim/bicycle.csv
-    python -m qec_star.simulate plot results/sim/surface.csv results/sim/bicycle.csv --out docs/sim
+    python -m qec_star.simulation.simulate run --surface --p 7e-4 1e-3 1.8e-3 3.2e-3 5e-3 --out results/memory/surface.csv
+    python -m qec_star.simulation.simulate run --bicycle 3x7 --bicycle-decoder tesseract \
+        --p 1.8e-3 3.2e-3 --max-errors 20 --workers 12 --out results/memory/bicycle.csv
+    python -m qec_star.simulation.simulate summary results/memory/surface.csv results/memory/bicycle.csv
+    python -m qec_star.simulation.simulate plot results/memory/surface.csv results/memory/bicycle.csv --out docs/sim
+
+results/memory/ is where simulation/objectives.py looks. Its rate function
+(magic_states/measure.memory_rate) uses a p only when both bases have at least
+20 failures there, and fits A p^b through the sampled p values when p = 1e-3
+itself was not sampled.
 
 `--surface` and `--bicycle` take optional sizes (`--surface 3 5 7`,
 `--bicycle 3x7 3x11`); without sizes they use the defaults below.
@@ -48,7 +60,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from ..hardware.experiments import Cell, dem_logical_collisions, wilson_interval
+from ..hardware.experiments import DECODERS, Cell, dem_logical_collisions, wilson_interval
 from ..hardware.models import NoiseProfile
 from ..hardware.resources import bicycle_block, surface_block
 
@@ -67,6 +79,14 @@ BASES = ("Z", "X")
 BPOSD = "bposd_osdcs10"
 BPOSD_SETTINGS = {"max_iter": 10_000, "bp_method": "ms", "ms_scaling_factor": 0.625,
                   "schedule": "parallel", "osd_method": "osd_cs", "osd_order": 10}
+
+# Tesseract with the settings of the validated runs (hardware/experiments.py,
+# docs/udaya/VALIDATION.md): beam 5, a heuristic. Optional dependency.
+TESSERACT_SETTINGS = {k: v for k, v in DECODERS["tesseract"].items() if k != "name"}
+TESSERACT = f"tesseract_beam{TESSERACT_SETTINGS['det_beam']}"
+
+BICYCLE_DECODERS = {"bposd": BPOSD, "tesseract": TESSERACT}     # --bicycle-decoder choices
+DECODER_LABEL = {"pymatching": "PyMatching", BPOSD: "BP+OSD", TESSERACT: "Tesseract"}
 
 
 # ---------------------------------------------------------------------------
@@ -151,34 +171,43 @@ def metadata(code: Code, basis: str, p: float, rounds: int) -> dict:
             "basis": basis, "rounds": rounds, "p": p, "noise": "paper uniform depolarizing"}
 
 
-def make_task(code: Code, basis: str, p: float, rounds: int = None):
-    """One sinter task: noisy circuit, its error model, and the decoder for this code."""
+def make_task(code: Code, basis: str, p: float, rounds: int = None, decoder: str = None):
+    """One sinter task: noisy circuit, its error model, and the decoder (default: the code's)."""
     import sinter
     if not 0 < p < 1:
         raise ValueError("p must be strictly between 0 and 1")
+    decoder = code.decoder if decoder is None else decoder
+    if decoder not in DECODER_LABEL:
+        raise ValueError(f"unknown decoder {decoder!r}; known: {sorted(DECODER_LABEL)}")
     rounds = code.default_rounds if rounds is None else rounds
     circuit = noisy_memory(code, basis, p, rounds)
-    # PyMatching needs each error split into graph edges; BP+OSD takes hyperedges whole.
-    dem = circuit.detector_error_model(decompose_errors=code.family == "surface")
+    # PyMatching needs each error split into graph edges; BP+OSD and Tesseract take hyperedges whole.
+    dem = circuit.detector_error_model(decompose_errors=decoder == "pymatching")
     if dem_logical_collisions(dem):
         raise ValueError(f"{code.name}, {basis} basis: error mechanisms with the same detectors have "
                          "different logical effects, and the decoder would merge them")
-    return sinter.Task(circuit=circuit, detector_error_model=dem, decoder=code.decoder,
+    return sinter.Task(circuit=circuit, detector_error_model=dem, decoder=decoder,
                        json_metadata=metadata(code, basis, p, rounds))
 
 
-def make_tasks(codes, ps, bases=BASES, rounds: int = None) -> list:
-    return [make_task(code, basis, p, rounds) for code in codes for basis in bases for p in ps]
+def make_tasks(codes, ps, bases=BASES, rounds: int = None, bicycle_decoder: str = BPOSD) -> list:
+    """Every code x basis x p. Surface codes use PyMatching; bicycle chains use `bicycle_decoder`."""
+    return [make_task(code, basis, p, rounds, bicycle_decoder if code.family == "bicycle" else None)
+            for code in codes for basis in bases for p in ps]
 
 
 def collect(tasks, out_csv, *, workers: int, max_shots: int, max_errors, print_progress=False):
     """Sample and decode; results are appended to (and resumed from) the sinter CSV at out_csv."""
     import sinter
     from ldpc.sinter_decoders import SinterBpOsdDecoder
+    from .tesseract_sinter import TesseractDecoder, require_tesseract
+    if any(task.decoder == TESSERACT for task in tasks):
+        require_tesseract()                   # fail here, not inside every worker process
     out_csv = Path(out_csv)
     out_csv.parent.mkdir(parents=True, exist_ok=True)
     return sinter.collect(num_workers=workers, tasks=tasks, max_shots=max_shots, max_errors=max_errors,
-                          custom_decoders={BPOSD: SinterBpOsdDecoder(**BPOSD_SETTINGS)},
+                          custom_decoders={BPOSD: SinterBpOsdDecoder(**BPOSD_SETTINGS),
+                                           TESSERACT: TesseractDecoder(**TESSERACT_SETTINGS)},
                           save_resume_filepath=out_csv, print_progress=print_progress)
 
 
@@ -268,8 +297,8 @@ def table(points) -> str:
 # Categorical slots 1 and 2 of the palette in hardware/figures.py, one per code
 # family (validated for colour-vision deficiency). Codes within a family are
 # told apart by direct labels, so identity never rests on colour alone.
-FAMILY_STYLE = {"surface": ("#257de0", "o", "-", "surface code (PyMatching)"),
-                "bicycle": ("#f47230", "s", "--", "bicycle chain (BP+OSD)")}
+FAMILY_STYLE = {"surface": ("#257de0", "o", "-", "surface code"),
+                "bicycle": ("#f47230", "s", "--", "bicycle chain")}
 INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 NOTE = ("Rounds = 3 x distance. Bars: 95% Wilson intervals. "
         "Hollow triangles: no failures seen (95% upper bound).")
@@ -299,10 +328,24 @@ def _draw(ax, x, q, family):
         ax.scatter([x], [hi], marker="v", s=40, facecolors="none", edgecolors=colour, linewidths=1.5)
 
 
-def _legend(ax, families):
+def legend_label(family: str, decoders) -> str:
+    """'bicycle chain (Tesseract)': the family and the decoder(s) its points were decoded with."""
+    names = ", ".join(sorted({DECODER_LABEL.get(d, d) for d in decoders}))
+    return f"{FAMILY_STYLE[family][3]} ({names})"
+
+
+def _point_label(q, points) -> str:
+    """The code's short name, plus its decoder when the same code was decoded more than one way."""
+    if len({r.decoder for r in points if r.code == q.code}) > 1:
+        return f"{q.short_name} ({DECODER_LABEL.get(q.decoder, q.decoder)})"
+    return q.short_name
+
+
+def _legend(ax, points):
     from matplotlib.lines import Line2D
     handles = [Line2D([], [], color=FAMILY_STYLE[f][0], marker=FAMILY_STYLE[f][1], linestyle=FAMILY_STYLE[f][2],
-                      linewidth=2, label=FAMILY_STYLE[f][3]) for f in ("surface", "bicycle") if f in families]
+                      linewidth=2, label=legend_label(f, [q.decoder for q in points if q.family == f]))
+               for f in ("surface", "bicycle") if any(q.family == f for q in points)]
     ax.legend(handles=handles, frameon=False, labelcolor=INK, fontsize=8, loc="best")
 
 
@@ -323,15 +366,15 @@ def plot_curves(points, path):
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.4), sharey=True)
     for ax, basis in zip(axes, BASES):
         mine = [q for q in points if q.basis == basis]
-        for code in dict.fromkeys(q.code for q in mine):
-            series = sorted((q for q in mine if q.code == code), key=lambda q: q.p)
+        for code, decoder in dict.fromkeys((q.code, q.decoder) for q in mine):
+            series = sorted((q for q in mine if q.code == code and q.decoder == decoder), key=lambda q: q.p)
             colour, _, linestyle, _ = FAMILY_STYLE[series[0].family]
             seen = [q for q in series if q.errors]
             ax.plot([q.p for q in seen], [q.per_round for q in seen], color=colour, linestyle=linestyle, linewidth=2)
             for q in series:
                 _draw(ax, q.p, q, q.family)
             if seen:
-                ax.annotate(seen[0].short_name, (seen[0].p, seen[0].per_round), xytext=(-9, 0),
+                ax.annotate(_point_label(seen[0], mine), (seen[0].p, seen[0].per_round), xytext=(-9, 0),
                             textcoords="offset points", ha="right", va="center", fontsize=8, color=INK)
         ax.set_xscale("log")
         ax.set_yscale("log")
@@ -339,7 +382,7 @@ def plot_curves(points, path):
         _x_ticks_at(ax, [q.p for q in mine])
         _style(ax, "physical error rate p", "logical error per logical qubit per round" if basis == BASES[0] else "",
                f"{basis}-basis memory" + ("" if mine else " (no data)"))
-        _legend(ax, {q.family for q in mine})
+        _legend(ax, mine)
     fig.suptitle(NOTE, fontsize=8, color=MUTED, x=0.01, ha="left")
     return _save(fig, path)
 
@@ -358,7 +401,7 @@ def plot_vs_atoms(points, p, path):
         for q in mine:
             _draw(ax, q.atoms_per_logical, q, q.family)
             y = q.per_round if q.errors else q.per_round_interval[1]
-            ax.annotate(q.short_name, (q.atoms_per_logical, y), xytext=(7, 5), textcoords="offset points",
+            ax.annotate(_point_label(q, mine), (q.atoms_per_logical, y), xytext=(7, 5), textcoords="offset points",
                         fontsize=8, color=INK)
         ax.set_xscale("log")
         ax.set_yscale("log")
@@ -367,7 +410,7 @@ def plot_vs_atoms(points, p, path):
         _style(ax, "physical qubits per logical qubit (data + check ancillas)",
                "logical error per logical qubit per round" if basis == BASES[0] else "",
                f"{basis}-basis memory at p = {p:g}" + ("" if mine else " (no data)"))
-        _legend(ax, {q.family for q in mine})
+        _legend(ax, mine)
     fig.suptitle(NOTE + " Lower and further left is better.", fontsize=8, color=MUTED, x=0.01, ha="left")
     return _save(fig, path)
 
@@ -400,12 +443,15 @@ def _codes(args, parser) -> list:
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="python -m qec_star.simulate", description=__doc__,
+    parser = argparse.ArgumentParser(prog="python -m qec_star.simulation.simulate", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run", help="sample and decode; results go to a sinter CSV")
     run.add_argument("--surface", nargs="*", metavar="D", help=f"surface distances (default {DEFAULT_SURFACE})")
     run.add_argument("--bicycle", nargs="*", metavar="LxM", help="bicycle-chain sizes (default 3x7 3x11)")
+    run.add_argument("--bicycle-decoder", choices=sorted(BICYCLE_DECODERS), default="bposd",
+                     help="decoder for the bicycle chain (default bposd; tesseract needs "
+                          "`pip install tesseract-decoder`, macOS or Linux only, and is ~30x faster)")
     run.add_argument("--p", nargs="+", type=float, required=True, help="physical error rates")
     run.add_argument("--bases", nargs="+", choices=BASES, default=list(BASES))
     run.add_argument("--rounds", type=int, help="override the 3 x distance rule (for quick checks only)")
@@ -424,7 +470,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     if args.command == "run":
-        tasks = make_tasks(_codes(args, parser), args.p, args.bases, args.rounds)
+        tasks = make_tasks(_codes(args, parser), args.p, args.bases, args.rounds,
+                           bicycle_decoder=BICYCLE_DECODERS[args.bicycle_decoder])
         collect(tasks, args.out, workers=args.workers, max_shots=args.max_shots,
                 max_errors=None if args.fixed_shots else args.max_errors, print_progress=True)
     elif args.command == "summary":
