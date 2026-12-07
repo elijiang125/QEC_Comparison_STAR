@@ -81,28 +81,29 @@ function estimator() {
   for(const [y,t] of [[107,"X"],[212,"Z"]])g+=`<rect x="438" y="${y-20}" width="59" height="40" class="plate"/>`+label(468,y+5,t,"","middle");
   return svg("Noisy and ideal blocks in a transversal CNOT fidelity estimator",g+label(45,288,"KEEP Zₗ = +1")+label(307,288,"COUNT Xₗ = −1"));
 }
-function ladder(stage=0) {
-  let g="";
-  for(let i=0;i<3;i++){
-    const x=65+i*166,y=87+i*39;
-    const level=`<rect x="${x}" y="${y}" width="109" height="52" class="plate"/>`+
-      label(x+54,y+34,["θ","2θ","4θ"][i],"equation","middle");
-    g+=group(i===Math.min(stage,2)?"current-level":"",level);
-    g+=path(`M${x+51} ${y+52} v42`,stage===3 && i===2?"strong":"guide")+label(x+51,y+115,"ACCEPT","","middle");
-    if(i<2)g+=path(`M${x+109} ${y+25} h26 v39 h31`,i<stage?"strong":"dotted");
-  }
-  return svg("A sign-correction example with injections at theta, twice theta, and four times theta",g+label(60,310,"REACH")+label(144,310,"1")+label(301,310,"½")+label(465,310,"¼"));
+function injectionCircuit(){
+  const resourceY=106, dataY=210, cx=245;
+  return svg("Resource controls CNOT; data is measured in Z; X frame correction and rotated output are on the resource wire",
+    label(26,64,"RESOURCE · CONTROL")+label(26,174,"DATA · TARGET")+
+    label(25,resourceY+9,"|m<tspan dy='6' font-size='70%'>θ</tspan><tspan dy='-6'>⟩</tspan>","equation")+label(25,dataY+9,"|ψ⟩","equation")+
+    line(95,resourceY,545,resourceY)+line(95,dataY,345,dataY)+line(cx,resourceY,cx,dataY)+
+    dot(cx,resourceY,7,"solid")+dot(cx,dataY,15,"plate")+line(cx-15,dataY,cx+15,dataY)+line(cx,dataY-15,cx,dataY+15)+
+    `<rect x="341" y="187" width="69" height="46" class="plate"/>`+label(375,220,"M<tspan dy='5' font-size='70%'>Z</tspan>","equation","middle")+
+    path("M410 207 H465 V131 M410 213 H471 V131","guide")+label(421,198,"m")+
+    `<rect x="438" y="83" width="63" height="46" class="plate"/>`+label(469,114,"Xᵐ","equation","middle")+
+    path("M535 99 l10 7 -10 7","strong")+label(538,76,"OUT","","middle")+
+    label(188,294,"m = 0 → +θ","","middle")+label(402,294,"m = 1 → −θ","","middle"));
 }
 function signWalk(stage=0){
   const results=[
-    ["Start with unrotated data.","Request a θ rotation."],
+    ["Request a +θ rotation.","If the first sign is wrong, request +2θ."],
     ["First outcome: −θ.","The residual correction is +2θ."],
     ["Second outcome: −2θ.","The net angle is now −3θ. Request +4θ."],
     ["Third outcome: +4θ.","The net angle is −3θ + 4θ = θ. Stop."]
   ];
   return `<div data-object class="sign-walk" data-stage="${stage}">
-    ${spread(plateGraphic(()=>ladder(stage),"One possible sequence of measurement outcomes"),
-    graphNote("Trace an example",`<div aria-live="polite"><h2>${results[stage][0]}</h2><p>${results[stage][1]}</p></div>
+    ${spread(plateGraphic(injectionCircuit,"Figure 9 · rotated output on the resource block"),
+    graphNote("Repeat-until-success",`<div class="retry-angles">θ → 2θ → 4θ</div><div aria-live="polite"><h2>${results[stage][0]}</h2><p>${results[stage][1]}</p></div>
       <div class="switches"><button data-sign="next" ${stage===3?"disabled":""}>Next injection</button><button data-sign="reset">Restart</button></div>`))}</div>`;
 }
 function anatomy() {
@@ -147,9 +148,17 @@ function spread(a,b){return `<div class="visual-spread">${a}${b}</div>`;}
 function mathwork(items){return `<div class="mathwork" data-object>${items.join("")}</div>`;}
 function graphNote(head,body){return `<aside class="reading"><span class="tag">${head}</span>${body}</aside>`;}
 function instrument(name,choices,defaultValue){
-  return `<div class="instrument" data-instrument="${name}" data-object><div class="switches" role="group" aria-label="${name==='allocation'?'Logical qubits':'Rotated rows'}">${choices.map(n=>`<button type="button" data-value="${n}" aria-pressed="${n===defaultValue}">${n}</button>`).join("")}<span class="tag">${name==='allocation'?'logical qubits':'rotated rows'}</span></div><div class="instrument-result" aria-live="polite">${instrumentResult(name,defaultValue)}</div></div>`;
+  const unit={allocation:"logical qubits",yield:"rotated rows",spacetime:"bicycle / surface cycle duration"}[name];
+  return `<div class="instrument" data-instrument="${name}" data-object><div class="switches" role="group" aria-label="${unit}">${choices.map(n=>`<button type="button" data-value="${n}" aria-pressed="${n===defaultValue}">${n}${name==="spacetime"?"×":""}</button>`).join("")}<span class="tag">${unit}</span></div><div class="instrument-result" aria-live="polite">${instrumentResult(name,defaultValue)}</div></div>`;
 }
 function instrumentResult(name,n) {
+  if(name==="spacetime"){
+    const bicycle=896*n, ratio=10304/bicycle;
+    const comparison=n===11.5?"Break-even":(ratio>1?ratio:1/ratio).toLocaleString("en-US",{maximumFractionDigits:2})+"× "+(ratio>1?"bicycle":"surface")+" advantage";
+    return pair(metric("Surface · 1 ms","10,304","atom-ms = 10,304 atoms × 1 ms"),
+      metric("Bicycle · "+n+" ms",bicycle.toLocaleString("en-US"),"atom-ms = 896 atoms × "+n+" ms"))+
+      '<p class="cycle-outcome">'+comparison+'</p>';
+  }
   if (name==="allocation"){
     const blocks=Math.ceil(n/8);
     const groupCount=(blocks,slots)=>`<div class="register-grid" aria-hidden="true">${range(blocks,b=>
@@ -196,44 +205,45 @@ const scenes={
   ising:()=>spread(plateGraphic(lattice,"An 8 × 8 periodic lattice"),graphNote("Hamiltonian",equation("hamiltonian")+'<p>The field term acts on 64 sites. The coupling term acts on 128 nearest-neighbor bonds. Both strengths equal one.</p>')),
   compile:()=>spread(plateGraphic(circuitStrip,"Control i and target j"),graphNote("Inside one Trotter step",equation("rzz")+equation("rx")+'<p>128 × 73 bond rotations + 64 × 74 field rotations. Two Clifford gates per rotation give <mark>28,160 Cliffords</mark>.</p>')),
   gatecount:()=>mathwork([column("Bond rotations",'<strong>9,344</strong><p>128 distinct bonds × 73 layers</p>'),column("Field rotations",'<strong>4,736</strong><p>64 sites × 74 layers</p>'),column("Logical gate count",equation("rotations")+equation("cliffords"))])+partsBar([[100*9344/14080,"bond"],[100*4736/14080,"field"]],"9,344 bond rotations plus 4,736 field rotations")+'<div class="bar-key"><span>Bond rotations · 66.4%</span><span>Field rotations · 33.6%</span></div>',
-  rows:()=>plateGraphic(rows,"Four rows per half · seven atoms per row · disjoint supports allow parallel rotations"),
-  architecture:()=>process([step("Encoding overhead","Pack the register","A high-rate bicycle block stores eight logical qubits. Surface STAR stores one per patch."),
-    step("Logical gate overhead","Move matching rows","Cyclic shifts align partners for transversal Clifford gates. Many atom pairs act at once."),
-    step("Synthesis overhead","Inject the angle","Prepare an ancilla state at θ, couple it to the data and measure. A wrong sign triggers a correction.")]),
+  rows:()=>spread(plateGraphic(rows,"Disjoint row supports carry separate logical rotations"),graphNote("A bond crossing a plaquette boundary",
+    table(["Aligned slot","0","1","2","3"],[["Fixed row","A₀","A₁","A₂","A₃"],["Before shift","B₀","B₁","B₂","B₃"],["Shift B left","<mark>B₁</mark>","B₂","B₃","B₀"]])+
+    "<p>Slot 0 now pairs A₀ with B₁. The other three translated bonds align in the same operation.</p>")),
+  architecture:()=>process([step("Factory","Prepare the angle","Apply calibrated rotations to an auxiliary encoded block. The relative phase of its logical state carries θ."),
+    step("Check","Keep a usable state","Read the stabilizers. If the checks fail, retry in the factory while the data stay encoded."),
+    step("Data register","Consume and correct","A CNOT and measurement transfer the state of the data with a known rotation sign. A wrong sign calls for a fresh state at 2θ.")]),
   specs:()=>'<div class="spec-tables">'+table(["Code block","Surface","Bicycle"],[
     ["Parameters","[[81,1,9]]","[[56,8,6]]"],["Data / logicals","81 / 1","56 / 8"],["Data rate k/n","1.23%","14.29%"],
     ["Check ancillas","80","56"],["Check weight","2 or 4","8"]])+table(["Operation","Surface","Bicycle"],[
     ["CNOT layers","4","8"],["Connectivity","Local","Structured shifts"],["Memory decoder","PyMatching","Tesseract¹"],
-    ["Cycle, assumed","1 ms","2 ms"],["Data + ancillas","161","112"]])+'</div><p class="fig-note">¹ Tesseract was sampled on [[42,6,6]]. The pipeline also supports BP+OSD.</p>',
+    ["Cycle, assumed","1 ms","2 ms"],["Data + ancillas","161","112"]])+'</div><p class="fig-note">[[n,k,d]] = data sites, logical qubits, minimum weight of a logical Pauli. Circuit fault distance counts faults in the syndrome schedule. ¹ Tesseract ran on [[42,6,6]].</p>',
   anatomy:()=>spread(plateGraphic(anatomy,"One ancilla reads parity from four neighboring data sites"),graphNote("CNOT layer → data corner",
     table(["Check","1","2","3","4"],[["X","↖","↗","↙","↘"],["Z","↖","↙","↗","↘"]])+'<p>Repeat the checks. A change between rounds flags a possible fault.</p>')),
   noise:()=>process([step("Prepare or wait","One-qubit noise","With probability p, apply one of X, Y or Z with equal probability. Charge idle atoms during entangling layers."),
     step("Entangle","Two-qubit noise","After a CNOT, each of the 15 nonidentity Pauli pairs has probability p/15."),
-    step("Measure","Readout error","Flip the reported measurement bit with probability p. The baseline excludes atom loss and transport faults.")]),
-  sensitivity:()=>dataTable(["Hardware scenario","Surface / baseline","Bicycle / baseline"],[
-    ["Baseline","1.00×","1.00×"],["2× two-qubit noise","1.56×","1.80×"],["4× gate-layer idle noise","1.40×","1.00×"],["Rb-87 profile","1.62×","1.76×"]],"Expected physical faults per logical qubit per round, relative to each code’s own baseline"),
+    step("Measure","Readout error","Flip the reported bit with probability p. Loss, transport faults, leakage and coherent errors are outside this baseline.")]),
+  sensitivity:()=>plot("assets/noise-scenarios.svg","Relative physical fault exposure for surface and bicycle: baseline 1.00 and 1.00, doubled gate noise 1.56 and 1.80, fourfold idle noise 1.40 and 1.00, mixed Rb-87 profile 1.62 and 1.76."),
   faults:()=>spread(plateGraphic(faults,"Filled segment = two-qubit contribution"),graphNote("Fault census",equation("faults_s")+equation("faults_b")+'<p>Doubling two-qubit noise raises these totals by <mark>56% and 80%</mark>, respectively.</p>')),
   allocation:()=>instrument("allocation",[1,9,32,64],64)+'<div class="eq-pair">'+equation("alloc_s")+equation("alloc_b")+"</div>",
-  spacetime:()=>mathwork([column("Footprint ratio · surface / bicycle",clockFace(false)+equation("ratio")+"<p>Surface clock · 1 ms per round.</p>"),column("Atom-time ratio · surface / bicycle",clockFace(true)+equation("ratio_time")+"<p>Bicycle clock · 2 ms per round.</p>")]),
+  spacetime:()=>instrument("spacetime",[1,2,11.5,15],2)+'<p class="fig-note">Per syndrome round · surface fixed at 1 ms · matched logical reliability remains open</p>',
   state:()=>`<div class="state-poster" data-object><div><span class="tag">Encoded rotation state</span>${equation("magic")}<p>On the logical equator, the angle is the relative phase between the two basis amplitudes.</p></div>${phaseDrawing()}</div>`,
   tmr:()=>spread(plateGraphic(tmr,"One Z rotation per group"),graphNote("Target angle · θ = π/16",equation("physical")+equation("physical_result"))),
   angle:()=>mathwork([column("Invert the angle relation",equation("physical")),column("θ = π/16 · M = 3",equation("physical_result"))]),
   projection:()=>process([step("Initialize","Prepare |+⟩","Correct the first syndrome."),step("Rotate","Project the groups","Each rotated row contributes its own projection factor."),step("Postselect","Keep a clean syndrome","Otherwise discard the resource state and prepare another.")])+'<div class="eq-pair">'+equation("ptmr")+equation("accept")+"</div>",
   acceptance:()=>'<div class="acceptance" data-object><div class="bar-key"><span>Blue · accepted</span><span>Pale blue · initialized</span><span>Full line · all attempts</span></div>'+acceptanceColumn("Bicycle",42.57,24.1,2,"0.120")+acceptanceColumn("Surface",32.64,18.5,3,"0.062")+"</div>",
-  yield:()=>instrument("yield",[1,2,4,8],2)+equation("yield"),
+  yield:()=>instrument("yield",[1,2,4,8],2)+'<div class="eq-pair">'+equation("accept")+equation("yield")+"</div>",
   estimator:()=>spread(plateGraphic(estimator,"Final readouts are decoded jointly"),graphNote("Cancellation branch","<h2>Keep Z<sub>L</sub> = +1.</h2><p>Residual infidelity appears as an unexpected <u>X<sub>L</sub> = −1</u> on this branch.</p>")),
   conditional:()=>mathwork([column("Measured infidelity",equation("fidelity")),column("Condition on acceptance","<h2>Prepare → retain → count</h2><p>Only shots passing both the state-preparation checks and the cancellation-branch selection enter this estimate.</p>")]),
-  fits:()=>spread(plot("assets/joint-fidelity.svg","Conditional infidelity versus rotation angle, with Wilson intervals and joint-decoder fits for both codes."),graphNote("C(3) · fixed exponent 4/3",
+  fits:()=>spread(plot("assets/joint-fidelity.svg","Conditional infidelity versus rotation angle, with Wilson intervals and joint-decoder fits for both codes."),graphNote("Small-angle state infidelity",equation("c3")+
     table(["Code","Team [95%]","Paper"],["bicycle","surface"].map((code,i)=>{
       const [c,lo,hi]=checkpoint.fits[code];
       return [i?"Surface":"Bicycle",c.toFixed(2)+" ["+lo.toFixed(2)+", "+hi.toFixed(2)+"]",i?"0.79":"0.68"];
-    }))+'<p>Point differences are −1.5% bicycle, +12.7% surface. Intervals reflect counting uncertainty at fixed model and exposure.</p>')),
+    }))+'<p>Surface point estimate: +12.7%. Intervals condition on the fixed exponent and retained shots.</p>')),
   ladder:()=>signWalk(),
   retrycost:()=>mathwork([column("Ideal sign-ladder depth",equation("depth")),column("Expected syndrome cycles",equation("rus_cycles"))]),
   gatecost:()=>pair(metric("Bicycle · 2 ms per cycle","26.4 ms","13.2 × 2 ms · gate error 2.93 × 10<sup>−5</sup>"),metric("Surface · 1 ms per cycle","24.0 ms","24.0 × 1 ms · gate error 4.21 × 10<sup>−5</sup>")),
-  syndrome:()=>spread(plateGraphic(syndrome,"Schematic detection events across time"),graphNote("Normalize the block failure rate",equation("memory")+'<p>F failures, S retained shots, k logical qubits, R rounds.</p>')),
+  syndrome:()=>spread(plateGraphic(syndrome,"Schematic detection events across time"),graphNote("Normalize the block failure rate",equation("memory")+'<p>F counts shots with <em>any</em> logical failure. Dividing by kR normalizes the block rate; each shot supplies one block outcome.</p>')),
   curves:()=>plot("../docs/sim/curves.png","Primary X- and Z-memory sweeps. Each series shows error per logical per round against physical error for surface distances 3, 5, 7 and 9."),
-  costCurve:()=>plot("../docs/elizabeth/goal1_error_vs_qubits.png","Surface memory versus atoms per logical, including an extrapolated d=9 point and a paper-derived bicycle reference."),
+  costCurve:()=>plot("../docs/elizabeth/goal1_error_vs_qubits.png","Surface memory versus atoms per logical, with sampled d=3, 5 and 7 and extrapolated d=9."),
   encoding:()=>plot("../docs/elizabeth/goal2_rate_vs_distance.png","Logical qubits per physical atom including check ancillas, for surface and bicycle families across distances."),
   pilotRates:()=>dataTable(["Memory at p = 0.001","Failures / shots","Rate × 10⁶","95% interval × 10⁶"],[
     ["Surface d = 7 · X","100 / 3,713,297","1.28","1.05–1.56"],["Bicycle [[42,6,6]] · X","1 / 6,000","1.54","0.27–8.74"],
@@ -241,7 +251,7 @@ const scenes={
   crossCheck:()=>spread(plot("assets/surface-memory.svg","Adrian’s independent X- and Z-memory sweep at p = 0.001 across three distances."),
     graphNote("Z memory · d = 7 · per million logical-rounds",table(["Run","Failures / shots","Rate"],[
       ["Primary","100 / 3,472,657","1.37"],["Independent","131 / 4,713,540","1.32"]]))),
-  distanceCheck:()=>pair(metric("Weights 1 through 5","0 logical errors","974,981 supports checked"),metric("Weight 6","84 logical errors","5,245,786 supports checked")),
+  distanceCheck:()=>pair(metric("Weights 1 through 5","0 nontrivial supports","974,981 CSS supports checked"),metric("Weight 6","84 nontrivial supports","5,245,786 CSS supports checked")),
   surfaceCheck:()=>'<div class="data-sheet">'+table(["Distance","Idle off","Paper fit","Idle = p"],[
     ["3","91.34%","87.37%","86.75%"],["5","74.65%","68.73%","66.82%"],
     ["7","55.32%","47.95%","45.98%"],["9","35.97%","29.67%","27.41%"]])+"</div>",
@@ -249,7 +259,7 @@ const scenes={
     ["Analytical","Memory atoms · 64 logicals","10,304","896"],
     ["Simulated","Initialization factor","32.6%","42.6%"],["Fitted","State coefficient C(3)","0.89","0.67"],
     ["Modeled","Rotation cycles / time","24.0 / 24.0 ms","13.2 / 26.4 ms"],["Modeled","Rotation error · 0.01 rad","4.21 × 10⁻⁵","2.93 × 10⁻⁵"],
-    ["Modeled","One-factory system atoms","10,530","1,904"]],"11.5× memory footprint reduction · 5.75× per-round atom-time reduction under the assumed cycle times"),
+    ["Modeled","One-factory system atoms","10,530","1,904"]],"5.75× less modeled atom-time per round. Open: decoder dependence, transport costs and atom loss. Scope: loss-free TFIM, Figure 5."),
   bound:()=>mathwork([column("Fixed-shot pilot",'<strong>0 / 6,000</strong><p>Six encoded qubits and 18 rounds give 108 logical-qubit rounds per shot.</p>'),column("Block upper bound → per logical per round",equation("bound")+equation("bound_rate"))]),
   sweep:()=>dataTable(["Basis","Noise","Failures / shots","Rate × 10⁶","95% interval × 10⁶"],checkpoint.rows.map(([b,p,e,n,rate,lo,hi])=>[
     b,p,e+" / "+n.toLocaleString("en-US"),(rate*1e6).toFixed(2),(lo*1e6).toFixed(2)+"–"+(hi*1e6).toFixed(2)]),
@@ -259,5 +269,5 @@ const scenes={
   factory:()=>spread(plot("assets/factory-sweep.svg","Bicycle STAR factory sweep from 1,904 atoms and 103.3 seconds to 3,584 atoms and 7.1 seconds."),graphNote("Bicycle footprint","<h2>1,904 → 3,584 atoms</h2><p>The paper reports 8–116 seconds per shot across the same footprint range.</p>")),
   budget:()=>dataTable(["Code","Rotations","Cliffords","Combined","Paper §III"],[
     ["Bicycle","0.423","0.0028","0.424","0.430"],["Surface","0.489","0.0808","0.530","0.460"]],"Gate error excludes the separate Trotter approximation budget of 0.01")+equation("model"),
-  references:()=>`<div class="bibliography"><section><h2>Paper and implementations</h2>${refLink("paper")}${refLink("code")}${refLink("surfaceStar")}${refLink("resources")}${refLink("prep")}${refLink("factories")}</section><section><h2>Measurements and comparisons</h2>${refLink("accept")}${refLink("decode")}${refLink("rus")}${refLink("pilot")}${refLink("cross")}${refLink("checkpoint","Raw bicycle checkpoint")}${refLink("style","Visual reference · Making Software")}</section></div>`
+  references:()=>`<div class="bibliography"><section><h2>Paper and implementations</h2>${refLink("paper")}${refLink("code")}${refLink("surfaceStar")}${refLink("resources")}${refLink("prep")}${refLink("factories")}</section><section><h2>Measurements and comparisons</h2>${refLink("accept")}${refLink("decode")}${refLink("rus")}${refLink("pilot")}${refLink("cross")}${refLink("checkpoint","Raw bicycle checkpoint")}</section></div><div class="design-credit">${refLink("style","Visual design · Making Software")}</div>`
 };

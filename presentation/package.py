@@ -20,7 +20,7 @@ def build():
     pattern = r'<script src="([^"]+)" defer></script>'
     scripts = [(HERE / filename).read_text() for filename in re.findall(pattern, page)]
     js = "\n".join(scripts)
-    for filename in ("factory-sweep.svg", "surface-memory.svg", "joint-fidelity.svg"):
+    for filename in ("noise-scenarios.svg", "factory-sweep.svg", "surface-memory.svg", "joint-fidelity.svg"):
         js = js.replace("assets/" + filename, asset(filename, "image/svg+xml"))
     for filename in ("sim/curves.png","elizabeth/goal1_error_vs_qubits.png","elizabeth/goal2_rate_vs_distance.png"):
         local_path = "../docs/" + filename

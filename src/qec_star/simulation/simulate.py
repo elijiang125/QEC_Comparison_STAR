@@ -364,7 +364,7 @@ def plot_curves(points, path):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4.4), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(11.2, 4.3), sharey=True)
     for ax, basis in zip(axes, BASES):
         mine = [q for q in points if q.basis == basis]
         for code, decoder in dict.fromkeys((q.code, q.decoder) for q in mine):
@@ -376,15 +376,22 @@ def plot_curves(points, path):
                 _draw(ax, q.p, q, q.family)
             if seen:
                 ax.annotate(_point_label(seen[0], mine), (seen[0].p, seen[0].per_round), xytext=(-9, 0),
-                            textcoords="offset points", ha="right", va="center", fontsize=8, color=INK)
+                            textcoords="offset points", ha="right", va="center", fontsize=11, color=INK)
         ax.set_xscale("log")
         ax.set_yscale("log")
         ax.margins(x=0.25)
         _x_ticks_at(ax, [q.p for q in mine])
         _style(ax, "physical error rate p", "logical error per logical qubit per round" if basis == BASES[0] else "",
                f"{basis}-basis memory" + ("" if mine else " (no data)"))
+        ax.tick_params(labelsize=11)
+        ax.xaxis.label.set_size(13)
+        ax.yaxis.label.set_size(13)
+        ax.title.set_size(14)
         _legend(ax, mine)
-    fig.suptitle(NOTE, fontsize=8, color=MUTED, x=0.01, ha="left")
+        if ax.get_legend():
+            for label in ax.get_legend().get_texts():
+                label.set_fontsize(10)
+    fig.suptitle(NOTE, fontsize=10, color=MUTED, x=0.01, ha="left")
     return _save(fig, path)
 
 

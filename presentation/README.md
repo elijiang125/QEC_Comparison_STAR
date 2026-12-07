@@ -10,7 +10,7 @@ Use ← and → to navigate, **F** for fullscreen, **I** for the index, **N** fo
 
 ## Speaking order
 
-The main talk ends on slide 28. Slides 29–37 are backups for questions, and slide 38 lists references. The [static PDF](Building_STAR.pdf) covers all 38 slides and shows all allocation and preparation choices together. The footer on each results slide identifies the evidence and links to its source.
+The main talk ends on slide 28. Slides 29–37 are backups for questions, and slide 38 lists references. The [static PDF](Building_STAR.pdf) covers all 38 slides and shows all allocation, cycle-time and preparation choices together. The footer on each results slide identifies the evidence and links to its source.
 
 | Slides | Speaker | Question to answer | Handoff |
 |---|---|---|---|
@@ -22,14 +22,14 @@ The main talk ends on slide 28. Slides 29–37 are backups for questions, and sl
 | 25–27 | Elizabeth | What does the conditional Ising reconstruction predict? | Which conclusions survive its assumptions? |
 | 28 | Adrian | What was reproduced, what differed and what is still open? | Take questions. Use the index for backup material. |
 
-On slide 8, compare one and 64 logical qubits. On slide 20, compare one, two and eight rotated rows. On slide 23, advance through two wrong signs and one correction. Presenter notes credit the team’s implementations and include rehearsal cues.
+On slide 8, compare one and 64 logical qubits. On slide 12, compare the 2× timing assumption with the 11.5× break-even point. On slide 20, compare one, two and eight rotated rows. On slide 23, advance through two wrong signs and one correction. Presenter notes credit the team’s implementations and include rehearsal cues.
 
 ## Evidence and reproducibility
 
 - The team’s surface circuit and STAR preparation checks are in `ffe4e2f` and `274eb53` (Harman). The hardware integration and validation are in `8dd53a5` and `6baa25a` (Udaya).
 - The injection circuit, workload model and primary surface sweep are in `9e068ac`, `edc3872` and `d2ac475` (Elizabeth). The bicycle code, fidelity estimator, joint decoding and RUS model are in `b1e49d2`, `a1251fb`, `8bfa5cc` and `d04f499` (Epameinondas).
 - The simulation pipeline, Tesseract option and independent surface run are in `c18d7f9`, `aa8b758` and `79df6b4` (Adrian). Slide 14 shows Elizabeth’s primary curves. Slide 32 compares the runs.
-- Slide 16 uses the [archived raw bicycle batches](data/bicycle-20261207T161651-0500.csv) from Udaya’s Mac. The Tesseract beam-5 run uses the merged simulation code at `79df6b4`, three times the distance in rounds, two bases and two physical noise levels. The results are provisional. [checkpoint.js](checkpoint.js) records the exact source commit, checksum, event counts and normalized Wilson intervals. To reproduce the run, use the command below with a fresh output path for independent samples.
+- Slide 16 uses the [archived raw bicycle batches](data/bicycle-20261207T172045-0500.csv) from Udaya’s Mac. The Tesseract beam-5 run uses the merged simulation code at `79df6b4`, three times the distance in rounds, two bases and two physical noise levels. The results are provisional. [checkpoint.js](checkpoint.js) records the exact source commit, checksum, event counts and normalized Wilson intervals. To reproduce the run, use the command below with a fresh output path for independent samples.
 
 ```sh
 python -m qec_star.simulation.simulate run --bicycle 3x7 --bicycle-decoder tesseract --p 1.8e-3 3.2e-3 --max-errors 20 --workers 12 --out new-bicycle.csv

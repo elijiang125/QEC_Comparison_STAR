@@ -34,15 +34,17 @@ def export():
                   const walk=document.querySelector('.sign-walk');
                   walk.outerHTML=signWalk(3);
                 }
-                if(scene==="allocation" || scene==="yield"){
-                  const options=scene==="allocation"?[1,9,32,64]:[1,2,4,8];
+                if(["allocation","yield","spacetime"].includes(scene)){
+                  const options=scene==="allocation"?[1,9,32,64]:scene==="spacetime"?[1,2,11.5,15]:[1,2,4,8];
                   const rows=options.map(n=>{
                     const sample=document.createElement('div');
                     sample.innerHTML=instrumentResult(scene,n);
-                    return [n,...Array.from(sample.querySelectorAll('.metric strong'),v=>v.textContent)];
+                    const values=Array.from(sample.querySelectorAll('.metric strong'),v=>v.textContent);
+                    if(scene==="spacetime")return [n+"×",...values,sample.querySelector('.cycle-outcome').textContent];
+                    return [n,...values];
                   });
                   const headings=scene==="allocation"?["Logical qubits","Surface atoms","Bicycle atoms"]:
-                    ["Rotated rows","Attempt acceptance","States per cycle"];
+                    scene==="spacetime"?["Cycle ratio","Surface atom-ms","Bicycle atom-ms","Per-round cost"]:["Rotated rows","Attempt acceptance","States per cycle"];
                   document.querySelector('[data-instrument]').outerHTML=dataTable(headings,rows);
                 }
             }""")

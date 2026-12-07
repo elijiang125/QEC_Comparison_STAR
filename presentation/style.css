@@ -140,3 +140,12 @@ body:not(.still) .kept-track{transform-origin:left;animation:survive 1.4s var(--
  [data-scene=allocation] .register-grid{display:none}
  [data-scene=conclusions] .data-sheet td,[data-scene=conclusions] .data-sheet th{padding-block:2px;font-size:14px}
 }
+
+.cycle-outcome,.retry-angles{font:500 clamp(24px,3.3cqw,56px)/1.1 var(--serif);color:var(--blue);margin:1.5cqh 0}
+.design-credit{margin-top:2cqh;font-size:clamp(15px,1.2cqw,23px)}.design-credit a{color:var(--muted)}
+@media(orientation:landscape){
+ [data-scene=sensitivity] .plot-wrap{height:100%}
+ [data-scene=fits] .visual-spread,[data-scene=factory] .visual-spread{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:2cqw}
+ [data-scene=fits] .plot-wrap,[data-scene=factory] .plot-wrap{height:50cqh}
+ [data-scene=rows] .illustration{height:39cqh}
+}

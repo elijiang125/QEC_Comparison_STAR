@@ -77,7 +77,8 @@ def plot_goal1(rows, path):
     ax.set_xlim(12, 300)
     ax.set_xticks([17, 49, 97, 161])
     ax.xaxis.set_major_formatter(matplotlib.ticker.ScalarFormatter())
-    _style(ax, "Physical atoms per logical qubit", "Memory failure rate per logical per round (X + Z)",
+    ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    _style(ax, "Physical atoms per logical qubit", "X + Z memory error / logical / round",
            "Surface memory at p = 0.001")
     ax.tick_params(labelsize=12)
     return _save(fig, path)

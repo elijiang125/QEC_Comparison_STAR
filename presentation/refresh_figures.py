@@ -10,7 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.font_manager import FontProperties
-from matplotlib.ticker import FuncFormatter
+from matplotlib.ticker import FuncFormatter, NullFormatter
 from qec_star.magic_states.end_to_end import bicycle_architecture, surface_architecture, sweep
 from qec_star.simulation.simulate import load
 from qec_star.hardware.experiments import wilson_interval
@@ -32,7 +32,7 @@ def axes(xlabel, ylabel):
         ax.spines[side].set_visible(False)
     for side in ("left", "bottom"):
         ax.spines[side].set_color("#95a1bd")
-    ax.tick_params(colors="#435071")
+    ax.tick_params(colors="#435071", labelsize=12)
     ax.grid(axis="y", linestyle=":", alpha=0.4)
     return fig, ax
 
@@ -59,6 +59,25 @@ def memory_plot():
     ax.set_xlim(2.5,7.5)
     save(fig, ax, "surface-memory.svg")
 
+def scenario_plot():
+    data = json.loads((ROOT / "docs/udaya/figures/analytic.json").read_text())
+    scenarios = ["asym/two_qubit_x2", "asym/idle_x4", "lit/rb87_mixed"]
+    fig, ax = axes("", "Faults relative to baseline")
+    fig.set_size_inches(9, 3.2)
+    for architecture, name, offset, color in (
+        ("surface d=9", "Surface", -.18, LIGHT),
+        ("bicycle [[56,8,6]]", "Bicycle", .18, INK),
+    ):
+        ratios = data["relative_expected_faults"][architecture]
+        values = [1.0] + [ratios[key] for key in scenarios]
+        bars = ax.bar([i + offset for i in range(4)], values, width=.34, color=color, label=name)
+        ax.bar_label(bars, fmt="%.2f", padding=2, fontsize=12)
+    ax.set_xticks(range(4), ["Baseline", "2× gate noise", "4× idle noise", "Rb-87 profile"])
+    ax.set_ylim(0, 2.35)
+    ax.set_axisbelow(True)
+    save(fig, ax, "noise-scenarios.svg")
+
+
 def factory_plot():
     fig, ax = axes("Physical atoms", "Seconds per shot")
     for arch, label, color, marker in ((bicycle_architecture(), "Bicycle", INK, "o"),
@@ -69,6 +88,7 @@ def factory_plot():
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_xticks([2000,4000,10000,20000])
+    ax.xaxis.set_minor_formatter(NullFormatter())
     ax.xaxis.set_major_formatter(FuncFormatter(lambda x,_: f"{x/1000:g}k"))
     ax.set_yticks([10,30,100,300])
     ax.yaxis.set_major_formatter(FuncFormatter(lambda y,_: f"{y:g}"))
@@ -124,6 +144,7 @@ def snapshot(fits):
 
 
 if __name__ == "__main__":
+    scenario_plot()
     memory_plot()
     factory_plot()
     snapshot(fidelity_plot())
