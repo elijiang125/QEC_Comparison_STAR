@@ -21,7 +21,7 @@ def export():
             @page {size: 1440px 810px;margin:0}
             html,body{width:1440px;height:810px;overflow:hidden}
             *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-            .controls button,.replay,.sign-walk .switches{display:none}
+            .controls button,.replay,.sweep-switches,.sign-walk .switches{display:none}
             .sheet{overflow:hidden}
         """)
         page.evaluate("document.fonts.ready")

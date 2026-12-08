@@ -149,3 +149,44 @@ body:not(.still) .kept-track{transform-origin:left;animation:survive 1.4s var(--
  [data-scene=fits] .plot-wrap,[data-scene=factory] .plot-wrap{height:50cqh}
  [data-scene=rows] .illustration{height:39cqh}
 }
+
+/* Move the drawing while keeping its labels, estimates and error bars legible. */
+.plot-wrap{position:relative}
+.chart-traces{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.chart-traces path{opacity:0}
+.chart-line{fill:none;stroke:var(--blue);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.chart-bar{fill:#ffe76e;transform-box:fill-box;transform-origin:center bottom}
+body:not(.still) .chart-line{animation:trace-series 1.45s calc(var(--order)*.22s) ease-in-out both}
+body:not(.still) .chart-bar{animation:trace-height 1.1s calc(var(--order)*.28s) var(--ease) both}
+@keyframes trace-series{0%{stroke-dasharray:.01 1;stroke-dashoffset:0;opacity:0}15%{opacity:.85}75%{stroke-dasharray:.18 1;opacity:.85}100%{stroke-dasharray:.01 1;stroke-dashoffset:-1;opacity:0}}
+@keyframes trace-height{0%{transform:scaleY(0);opacity:.7}70%{transform:scaleY(1);opacity:.55}100%{transform:scaleY(1);opacity:0}}
+@keyframes grow-width{from{transform:scaleX(.02)}to{transform:scaleX(1)}}
+@keyframes allocate-cell{from{opacity:.35;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes pass-check{from{transform:translateX(-24px);opacity:.25}to{transform:none;opacity:1}}
+@keyframes read-row{0%,100%{background-color:transparent}40%{background-color:#fff0a4}}
+@keyframes show-rotation{0%,100%{stroke:var(--blue)}40%{stroke:var(--red);stroke-width:4}}
+@keyframes underline-rule{from{background-size:0% 2px}to{background-size:100% 2px}}
+
+body:not(.still) [data-scene=faults] .diagram rect,body:not(.still) .cost-track i,
+body:not(.still) .parts-bar i{animation:grow-width 1.1s var(--ease) both;transform-box:fill-box;transform-origin:left}
+body:not(.still) .register-block,body:not(.still) .yield-rows .rotated{animation:allocate-cell .55s calc(var(--block,0)*11ms) var(--ease) both}
+body:not(.still) .step::after{animation:pass-check .85s var(--ease) both}
+body:not(.still) .step:nth-child(2)::after{animation-delay:.55s}
+body:not(.still) .step:nth-child(3)::after{animation-delay:1.1s}
+body:not(.still) .tabular tbody tr{animation:read-row .85s calc(var(--i)*.23s) both}
+body:not(.still) .rotate-group path{animation:show-rotation 1s calc(var(--order)*.55s) both}
+body:not(.still) [data-scene=estimator] .diagram rect.plate,body:not(.still) [data-scene=ladder] .diagram .plate{animation:visit .95s ease backwards}
+body:not(.still) [data-scene=estimator] .diagram rect:nth-last-of-type(-n+2),body:not(.still) [data-scene=ladder] .diagram rect:last-of-type{animation-delay:1.05s}
+body:not(.still) .interval-mark{animation:interval-focus 1s calc(var(--order)*.26s) both}
+@keyframes interval-focus{0%,100%{stroke:var(--blue)}45%{stroke:var(--red);stroke-width:3}}
+.working .tag,[data-scene=distanceCheck] .metric .tag,.bibliography h2{align-self:start;background-image:linear-gradient(var(--blue),var(--blue));background-size:0 2px;background-position:left bottom;background-repeat:no-repeat}
+body:not(.still) .working .tag,body:not(.still) [data-scene=distanceCheck] .metric .tag,body:not(.still) .bibliography h2{animation:underline-rule .85s var(--ease) both}
+body:not(.still) .working:nth-child(2) .tag,body:not(.still) [data-scene=distanceCheck] .metric:nth-child(2) .tag,body:not(.still) .bibliography section:nth-child(2) h2{animation-delay:.6s}
+.cost-track{display:block;margin-top:.4em;height:5px;background:#c8cbde}.cost-track i{display:block;height:100%;background:var(--blue)}
+.yield-rows{display:flex;gap:4px;margin-top:.5em}.yield-rows i{display:block;width:1.1em;height:.32em;border:1px solid var(--blue)}.yield-rows .rotated{background:var(--blue)}
+[data-scene=gatecost] .round-clock{display:block;margin:.4em 0}
+.memory-result{min-height:0}.sweep-switches{margin-bottom:0}.sweep-switches button{font-size:clamp(12px,1.1cqw,18px)}
+[data-scene=sweep] .illustration{height:37cqh}.design-credit .replay{margin-left:1.25em}.poster .replay{color:#fff}
+body.still .replay,.still .chart-traces{display:none}
+.scene.reset-motion *,.scene.reset-motion *::before,.scene.reset-motion *::after{animation:none!important}
+@media(max-height:520px) and (orientation:landscape){[data-scene=gatecost] .round-clock{height:8cqh}.sweep-switches{gap:4px}.sweep-switches button{font-size:11px}}

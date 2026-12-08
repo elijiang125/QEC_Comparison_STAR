@@ -69,7 +69,7 @@ function tmr() {
   let g=label(39,64,"LOGICAL Z SUPPORT")+line(59,148,530,148,"fine");
   for(let i=0;i<7;i++)g+=dot(71+70*i,148,12,"node")+label(71+70*i,153,String(i+1),"small","middle");
   for(const [i,[start,end]] of [[51,230],[261,370],[401,510]].entries()){
-    g+=path(`M${start} 189 v14 H${end} v-14`,"guide")+label((start+end)/2,238,"θ★","equation","middle");
+    g+=`<g class="rotate-group" style="--order:${i}">`+path(`M${start} 189 v14 H${end} v-14`,"guide")+label((start+end)/2,238,"θ★","equation","middle")+"</g>";
   }
   return svg("Three physical Pauli rotations on a partitioned Z row",g+label(38,300,"PREPARE  →  ROTATE  →  CHECK  →  KEEP / RETRY"));
 }
@@ -132,7 +132,15 @@ function plateGraphic(draw,caption) {
   return `<figure class="illustration" data-object>${draw()}<figcaption>${caption}</figcaption></figure>`;
 }
 function plot(file,alt) {
-  return `<figure class="plot-wrap" data-object><img class="plot" src="${file}" alt="${alt}"></figure>`;
+  const scene=slides[active].scene;
+  const {viewBox,panels}=chartTraces[scene];
+  const bars=scene==="sensitivity";
+  const overlay=panels.map(paths=>paths.map((d,i)=>{
+    const order=bars?i%4:i;
+    const cls=bars?"chart-bar":"chart-line";
+    return `<path class="${cls}" style="--order:${order}" d="${d}" pathLength="1"/>`;
+  }).join("")).join("");
+  return `<figure class="plot-wrap" data-object><img class="plot" src="${file}" alt="${alt}"><svg class="chart-traces" viewBox="${viewBox}" aria-hidden="true">${overlay}</svg></figure>`;
 }
 function equation(name) {return `<div class="formula">${formulas[name]}</div>`;}
 function metric(tag,value,detail) {
@@ -154,21 +162,24 @@ function instrument(name,choices,defaultValue){
 function instrumentResult(name,n) {
   if(name==="spacetime"){
     const bicycle=896*n, ratio=10304/bicycle;
+    const scale=Math.max(10304,bicycle);
+    const costBar=value=>`<span class="cost-track" aria-hidden="true"><i style="width:${100*value/scale}%"></i></span>`;
     const comparison=n===11.5?"Break-even":(ratio>1?ratio:1/ratio).toLocaleString("en-US",{maximumFractionDigits:2})+"× "+(ratio>1?"bicycle":"surface")+" advantage";
-    return pair(metric("Surface · 1 ms","10,304","atom-ms = 10,304 atoms × 1 ms"),
-      metric("Bicycle · "+n+" ms",bicycle.toLocaleString("en-US"),"atom-ms = 896 atoms × "+n+" ms"))+
+    return pair(metric("Surface · 1 ms","10,304","atom-ms = 10,304 atoms × 1 ms"+costBar(10304)),
+      metric("Bicycle · "+n+" ms",bicycle.toLocaleString("en-US"),"atom-ms = 896 atoms × "+n+" ms"+costBar(bicycle)))+
       '<p class="cycle-outcome">'+comparison+'</p>';
   }
   if (name==="allocation"){
     const blocks=Math.ceil(n/8);
     const groupCount=(blocks,slots)=>`<div class="register-grid" aria-hidden="true">${range(blocks,b=>
-      `<span class="register-block slots-${slots}">${range(slots,i=>`<i class="${b*slots+i>=n?"spare":""}"></i>`)}</span>`)}</div>`;
+      `<span class="register-block slots-${slots}" style="--block:${b}">${range(slots,i=>`<i class="${b*slots+i>=n?"spare":""}"></i>`)}</span>`)}</div>`;
     return pair(metric("Surface patches",String(161*n).replace(/\B(?=(\d{3})+(?!\d))/g,","),`${n} × 161 atoms`+groupCount(n,1)),metric("Bicycle blocks",(112*blocks).toLocaleString("en-US"),`${blocks} × 112 atoms · ${blocks*8-n} spare logical slots`+groupCount(blocks,8)));
   }
   const init=.4257,theta=Math.PI/16,M=3;
   const proj=(Math.sin(theta/2)**(2/M)+Math.cos(theta/2)**(2/M))**(-M);
   const accepted=init*proj**n;
-  return pair(metric("Attempt acceptance",(100*accepted).toFixed(2)+"%",`0.4257 × ${proj.toFixed(5)}<sup>${n}</sup>`),metric("States per cycle",(n*accepted/2).toFixed(3),`${n} states per success · 2 cycles per attempt`));
+  const rows='<span class="yield-rows" aria-hidden="true">'+range(8,i=>`<i class="${i<n?"rotated":""}" style="--block:${i}"></i>`)+'</span>';
+  return pair(metric("Attempt acceptance",(100*accepted).toFixed(2)+"%",`0.4257 × ${proj.toFixed(5)}<sup>${n}</sup>`+rows),metric("States per cycle",(n*accepted/2).toFixed(3),`${n} states per success · 2 cycles per attempt`));
 }
 function dataTable(headers, rows, foot="") {
   return '<div class="data-sheet">'+table(headers,rows,foot)+'</div>';
@@ -199,6 +210,35 @@ function phaseDrawing(){
     path("M356 176 A59 59 0 0 0 338 134","phase-arc")+label(361,147,"θ","equation")+
     label(409,201,"|+⟩")+label(295,39,"+Y","","middle"));
 }
+function memoryEvidence(view){
+  if(view===0)return dataTable(["Basis","Noise","Failures / shots","Rate × 10⁶","95% interval × 10⁶"],checkpoint.rows.map(([b,p,e,n,rate,lo,hi])=>[
+    b,p,e+" / "+n.toLocaleString("en-US"),(rate*1e6).toFixed(2),(lo*1e6).toFixed(2)+"–"+(hi*1e6).toFixed(2)]),
+    (checkpoint.complete?"Completed":"Provisional")+" · "+checkpoint.stamp+" · per logical per round · nominal Wilson intervals");
+  const noise=view===1?"0.18%":"0.32%";
+  const maximum=view===1?25:250;
+  const scale=value=>125+value/maximum*360;
+  let drawing=label(125,38,"FAILURES PER MILLION LOGICAL-ROUNDS");
+  for(const [i,basis] of ["X","Z"].entries()){
+    const bicycle=checkpoint.rows.find(row=>row[0]===basis && row[1]===noise).slice(4);
+    const surface=checkpoint.surfaceD7.find(row=>row[0]===basis && row[1]===noise).slice(2);
+    drawing+=label(28,77+i*117,basis+" MEMORY");
+    for(const [j,measurement] of [bicycle,surface].entries()){
+      const [mean,lo,hi]=measurement.map(value=>value*1e6);
+      const y=104+i*117+j*36;
+      drawing+=label(28,y+4,j?"SURFACE":"BICYCLE","small");
+      drawing+=`<g class="interval-mark" style="--order:${i*2+j}">`+
+        line(scale(lo),y,scale(hi),y)+line(scale(lo),y-5,scale(lo),y+5)+line(scale(hi),y-5,scale(hi),y+5)+
+        dot(scale(mean),y,5,j?"node":"solid")+"</g>"+label(535,y+5,mean.toFixed(view===1?2:1),"","end");
+    }
+  }
+  drawing+=line(scale(0),281,scale(maximum),281,"fine")+
+    [0,maximum/2,maximum].map(v=>line(scale(v),277,scale(v),285)+label(scale(v),305,String(v),"small","middle")).join("");
+  return spread(plateGraphic(()=>svg("Bicycle and surface memory estimates with nominal 95 percent intervals at "+noise,drawing),"Points show estimates · whiskers show nominal 95% Wilson intervals"),
+    graphNote(noise+" physical noise",view===1?
+      "<h2>Lower bicycle estimates in both bases.</h2><p>The six-logical block uses <mark>14 atoms per logical</mark>, compared with 97 for the distance-seven surface patch.</p>":
+      "<h2>The intervals overlap in both bases.</h2><p>Bicycle X and Z estimates are 158 and 163 per million. The corresponding surface estimates are 176 and 154.</p>"));
+}
+
 const scenes={
   opening:()=>spread(plateGraphic(stack,"Angles → protected operations → physical atoms"),graphNote("Paper and project",
     "<h2>Fast and Parallel High-Rate STAR Architecture for Megaquop Quantum Simulation</h2><p>Refaat Ismail, Milan Kornjača, Hong-Ye Hu, Nishad Maskara, Sheng-Tao Wang, Hengyun Zhou and Chen Zhao</p><p><b>Project team</b> · Harman, Udaya, Adrian, Elizabeth and Epameinondas</p>")),
@@ -240,7 +280,7 @@ const scenes={
     }))+'<p>Surface point estimate: +12.7%. Intervals condition on the fixed exponent and retained shots.</p>')),
   ladder:()=>signWalk(),
   retrycost:()=>mathwork([column("Ideal sign-ladder depth",equation("depth")),column("Expected syndrome cycles",equation("rus_cycles"))]),
-  gatecost:()=>pair(metric("Bicycle · 2 ms per cycle","26.4 ms","13.2 × 2 ms · gate error 2.93 × 10<sup>−5</sup>"),metric("Surface · 1 ms per cycle","24.0 ms","24.0 × 1 ms · gate error 4.21 × 10<sup>−5</sup>")),
+  gatecost:()=>pair(metric("Bicycle · 2 ms per cycle","26.4 ms",clockFace(true)+"13.2 × 2 ms · gate error 2.93 × 10<sup>−5</sup>"),metric("Surface · 1 ms per cycle","24.0 ms",clockFace(false)+"24.0 × 1 ms · gate error 4.21 × 10<sup>−5</sup>")),
   syndrome:()=>spread(plateGraphic(syndrome,"Schematic detection events across time"),graphNote("Normalize the block failure rate",equation("memory")+'<p>F counts shots with <em>any</em> logical failure. Dividing by kR normalizes the block rate; each shot supplies one block outcome.</p>')),
   curves:()=>plot("../docs/sim/curves.png","Primary X- and Z-memory sweeps. Each series shows error per logical per round against physical error for surface distances 3, 5, 7 and 9."),
   costCurve:()=>plot("../docs/elizabeth/goal1_error_vs_qubits.png","Surface memory versus atoms per logical, with sampled d=3, 5 and 7 and extrapolated d=9."),
@@ -261,9 +301,10 @@ const scenes={
     ["Modeled","Rotation cycles / time","24.0 / 24.0 ms","13.2 / 26.4 ms"],["Modeled","Rotation error · 0.01 rad","4.21 × 10⁻⁵","2.93 × 10⁻⁵"],
     ["Modeled","One-factory system atoms","10,530","1,904"]],"5.75× less modeled atom-time per round. Open: decoder dependence, transport costs and atom loss. Scope: loss-free TFIM, Figure 5."),
   bound:()=>mathwork([column("Fixed-shot pilot",'<strong>0 / 6,000</strong><p>Six encoded qubits and 18 rounds give 108 logical-qubit rounds per shot.</p>'),column("Block upper bound → per logical per round",equation("bound")+equation("bound_rate"))]),
-  sweep:()=>dataTable(["Basis","Noise","Failures / shots","Rate × 10⁶","95% interval × 10⁶"],checkpoint.rows.map(([b,p,e,n,rate,lo,hi])=>[
-    b,p,e+" / "+n.toLocaleString("en-US"),(rate*1e6).toFixed(2),(lo*1e6).toFixed(2)+"–"+(hi*1e6).toFixed(2)]),
-    (checkpoint.complete?"Completed":"Provisional")+" · "+checkpoint.stamp+" · per logical per round · nominal Wilson intervals"),
+  sweep:()=>'<div class="sweep-switches switches" role="group" aria-label="Memory figure">'+
+    ["Final counts","0.18% comparison","0.32% comparison"].map((name,i)=>
+      `<button data-memory="${i}" aria-pressed="${i===0}">${name}</button>`).join("")+
+    '</div><div class="memory-result" aria-live="polite">'+memoryEvidence(0)+'</div>',
   account:()=>mathwork([column("Bicycle · two instances",equation("system_b")+'<p>448 memory data atoms + 28 factory data atoms per instance. Two instances share a 56-data-atom factory.</p>'),
     column("Surface · one instance",equation("system_s")+'<p>64 patches × 81 data atoms + one 81-data-atom factory. The system model doubles data counts to allow for ancillas.</p>')]),
   factory:()=>spread(plot("assets/factory-sweep.svg","Bicycle STAR factory sweep from 1,904 atoms and 103.3 seconds to 3,584 atoms and 7.1 seconds."),graphNote("Bicycle footprint","<h2>1,904 → 3,584 atoms</h2><p>The paper reports 8–116 seconds per shot across the same footprint range.</p>")),

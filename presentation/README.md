@@ -6,7 +6,7 @@ Push presentation edits to the team’s `slide` branch. The **Publish STAR slide
 
 Open [Building_STAR.html](Building_STAR.html) in a browser to present. This single file includes the figures, fonts, animations and speaker notes and works offline. The links in the notes point to the underlying project files and primary paper. The editable version starts at [index.html](index.html).
 
-Use ← and → to navigate, **F** for fullscreen, **I** for the index, **N** for notes, and **M** to pause motion. The first view respects the device’s reduced-motion preference. On a phone, swipe horizontally or use the arrows. **Replay** restarts the figure on the current slide.
+Use ← and → to navigate, **F** for fullscreen, **I** for the index, **N** for notes, and **M** to pause motion. The first view respects the device’s reduced-motion preference. On a phone, swipe horizontally or use the arrows. **Replay figure** repeats the current animation and retains the selected register size, noise comparison or retry step. The plot traces follow exported data paths while the measured points and uncertainty intervals remain visible.
 
 ## Speaking order
 
@@ -22,7 +22,7 @@ The main talk ends on slide 28. Slides 29–37 are backups for questions, and sl
 | 25–27 | Elizabeth | What does the conditional Ising reconstruction predict? | Which conclusions survive its assumptions? |
 | 28 | Adrian | What was reproduced, what differed and what is still open? | Take questions. Use the index for backup material. |
 
-On slide 8, compare one and 64 logical qubits. On slide 12, compare the 2× timing assumption with the 11.5× break-even point. On slide 20, compare one, two and eight rotated rows. On slide 23, advance through two wrong signs and one correction. Presenter notes credit the team’s implementations and include rehearsal cues.
+On slide 8, compare one and 64 logical qubits. On slide 12, compare the 2× timing assumption with the 11.5× break-even point. On slide 16, select either physical noise level to compare bicycle and surface d = 7 with their nominal intervals. On slide 20, compare one, two and eight rotated rows. On slide 23, advance through two wrong signs and one correction. Presenter notes credit the team’s implementations and include rehearsal cues.
 
 ## Evidence and reproducibility
 

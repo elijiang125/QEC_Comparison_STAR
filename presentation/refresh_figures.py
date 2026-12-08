@@ -3,6 +3,8 @@ import hashlib
 import json
 import math
 import subprocess
+from tempfile import TemporaryDirectory
+from xml.etree import ElementTree
 from datetime import datetime
 from pathlib import Path
 
@@ -123,6 +125,42 @@ def fidelity_plot():
     return summaries
 
 
+def chart_traces():
+    """Export just the plotted data paths. Axes, labels and error bars stay visible."""
+    from qec_star.simulation.objectives import goal1_rows, goal2_rows, plot_goal1, plot_goal2
+    from qec_star.simulation.simulate import plot_curves
+
+    surface = [ROOT / "results/memory/surface.csv"]
+    assets = HERE / "assets"
+    sources = {"sensitivity": assets / "noise-scenarios.svg", "factory": assets / "factory-sweep.svg",
+               "crossCheck": assets / "surface-memory.svg", "fits": assets / "joint-fidelity.svg"}
+    traces = {}
+    with TemporaryDirectory() as temp:
+        directory = Path(temp)
+        sources.update({name: directory / (name + ".svg") for name in ("curves", "costCurve", "encoding")})
+        # The three PNGs on these slides use these same plots and axes.
+        plot_curves(load(surface), sources["curves"])
+        plot_goal1(goal1_rows(surface), sources["costCurve"])
+        plot_goal2(goal2_rows(), sources["encoding"])
+        for scene, source in sources.items():
+            root = ElementTree.parse(source).getroot()
+            panels = []
+            for axes_group in root.findall(".//{*}g"):
+                if not axes_group.get("id", "").startswith("axes_"):
+                    continue
+                paths = []
+                for artist in axes_group:
+                    prefix = "patch_" if scene == "sensitivity" else "line2d_"
+                    if artist.get("id", "").startswith(prefix):
+                        paths.extend(" ".join(path.attrib["d"].split()) for path in artist.findall("{*}path")
+                                     if path.get("clip-path"))
+                if not paths:
+                    raise ValueError(f"No data paths found in {source.name}")
+                panels.append(paths)
+            traces[scene] = {"viewBox": root.attrib["viewBox"], "panels": panels}
+    (HERE / "chart-traces.js").write_text("const chartTraces = " + json.dumps(traces, indent=2) + ";\n")
+
+
 def snapshot(fits):
     source = max((HERE/"data").glob("bicycle-*.csv"))
     points = load([source])
@@ -140,6 +178,10 @@ def snapshot(fits):
                   sha256=hashlib.sha256(committed).hexdigest(), fits=fits,
                   complete=all(r.errors>=20 or r.shots>=1000000 for r in points),
                   rows=[[r.basis,f"{100*r.p:.2f}%",r.errors,r.shots,r.per_round,*r.per_round_interval] for r in points])
+    baseline = load([ROOT / "results/memory/surface.csv"])
+    record["surfaceD7"] = [[r.basis, f"{100*r.p:.2f}%", r.per_round, *r.per_round_interval]
+                           for r in baseline if r.distance == 7 and (r.basis, r.p) in expected]
+    assert len(record["surfaceD7"]) == len(expected)
     (HERE/"checkpoint.js").write_text("const checkpoint = "+json.dumps(record,indent=2)+";\n")
 
 
@@ -148,3 +190,4 @@ if __name__ == "__main__":
     memory_plot()
     factory_plot()
     snapshot(fidelity_plot())
+    chart_traces()

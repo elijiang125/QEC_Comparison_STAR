@@ -24,13 +24,22 @@ function show(index) {
     <p class="lead">${slide.lead}</p><section class="scene" aria-label="${slide.title}">${scenes[slide.scene]()}</section>
     <div class="page-foot"><p class="caption"><b>${slide.evidence}</b> · <a href="${slide.source[1]}" target="_blank" rel="noopener">${slide.citation}</a></p></div>`;
   stage.replaceChildren(article);
-  const illustration=article.querySelector(".illustration");
-  if(illustration && illustration.getAnimations({subtree:true}).length){
-    const replay=document.createElement("button");
-    replay.className="replay";replay.textContent="Replay figure";replay.setAttribute("aria-label","Replay this figure");
-    replay.onclick=()=>illustration.getAnimations({subtree:true}).forEach(a=>{a.currentTime=0;});
-    article.querySelector(".page-foot").append(replay);
-  }
+  const scene=article.querySelector(".scene");
+  const replay=document.createElement("button");
+  replay.className="replay";replay.textContent="Replay figure";
+  replay.onclick=()=>{
+    // Restart even finished CSS animations, keeping the presenter's selected settings.
+    scene.classList.add("reset-motion");
+    void scene.offsetWidth;
+    scene.classList.remove("reset-motion");
+  };
+  (article.querySelector(".design-credit") || article.querySelector(".page-foot")).append(replay);
+  if(slide.scene==="sweep")scene.addEventListener("click",e=>{
+    const choice=e.target.closest("button[data-memory]");
+    if(!choice)return;
+    for(const item of scene.querySelectorAll("[data-memory]"))item.setAttribute("aria-pressed",String(item===choice));
+    scene.querySelector(".memory-result").innerHTML=memoryEvidence(Number(choice.dataset.memory));
+  });
   const instrument=article.querySelector("[data-instrument]");
   if(instrument)instrument.addEventListener("click",e=>{
     const choice=e.target.closest("button[data-value]");
@@ -53,7 +62,7 @@ function show(index) {
   document.title=slide.title+" — Building STAR";
 }
 function go(index) {
-  if(index>=0 && index<slides.length && index!==active) location.hash=String(index+1);
+  if(index>=0 && index<slides.length && index!==active){location.hash=String(index+1);show(index);}
 }
 function overlay(mode) {
   if(panel.open && mode===panelMode){panel.close();return;}
