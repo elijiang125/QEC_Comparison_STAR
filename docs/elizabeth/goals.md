@@ -6,7 +6,8 @@
 | surface d = 5 | 49 | 3.91e-05 | measured |
 | surface d = 7 | 97 | 2.65e-06 | measured |
 | surface d = 9 | 161 | 2.11e-07 | fit A p^5.12 over p = 0.0018, 0.0032, 0.005 |
-| bicycle [[56,8,6]] | 14 | 1.00e-07 | paper (Appendix C.4, MLE) |
+
+The completed [[42,6,6]] sweep sampled p = 0.0018 and 0.0032. See the [measured memory comparisons](../udaya/presentation/memory/README.md). The Appendix C.4 value for [[56,8,6]] describes a transversal CNOT.
 
 ## Goal 2
 

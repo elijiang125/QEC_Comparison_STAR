@@ -15,6 +15,11 @@ circuit as a stand-in; what that changed is listed in "What changed with the tea
 Part C is text for the group paper. Numbers behind figures 1-4 are in `figures/analytic.json`; raw
 sampling records are in `results/udaya/`.
 
+The subsequent [[42,6,6]] memory sweep reached the failure target in all four configurations.
+At 0.32% noise its X and Z estimates overlap the distance-7 surface intervals. At 0.18% both bicycle
+point estimates are lower. The comparison uses nominal Wilson intervals under failure-count
+stopping. [Final counts, figures and decoder settings](presentation/memory/README.md)
+
 ## Short answer to the research question
 
 On memory alone, the bicycle chain's space advantage is large and robust to timing: at the paper's

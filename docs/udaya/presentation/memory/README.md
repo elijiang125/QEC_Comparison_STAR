@@ -2,7 +2,7 @@
 
 The merged memory pipeline at commit `79df6b4` ran the [[42,6,6]] code for 18 rounds in X and Z memory. Tesseract used beam 5 and a 200,000-entry priority queue limit. Each configuration requested 20 failures or one million shots. With parallel sampling, final counts can exceed the stopping target.
 
-A shot fails when the decoder predicts any of the six logical observables incorrectly. The per-logical, per-round estimate is failures / (shots × 6 × 18). Wilson intervals are nominal under failure-count stopping. The paper’s [[56,8,6]] bicycle estimate refers to a different block and decoder.
+A shot fails when the decoder predicts any of the six logical observables incorrectly. The per-logical, per-round estimate is failures / (shots × 6 × 18). Wilson intervals are nominal under failure-count stopping. The main STAR comparison uses a larger [[56,8,6]] block. Its matched-reliability memory performance remains open.
 
 | code | basis | p | rounds | decoder | failures / shots | per shot (95%) | per logical per round (95%) |
 |---|---|---|---|---|---|---|---|

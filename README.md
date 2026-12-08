@@ -14,10 +14,25 @@ with the same noise model.
 | Preparation success p_init (ours / paper) | 0.426 / 0.429 | 0.326 / 0.297 | `docs/magic_states/figures/surface_comparison.md` |
 | Full R_Z gate at θ = 10⁻²: error, syndrome cycles | 2.9×10⁻⁵, **13** | 4.2×10⁻⁵, 24 | `docs/magic_states/figures/rus_summary.md` |
 | Lowest R_Z error at small θ | **~10⁻⁷** | ~10⁻⁵ | same |
-| Logical error at equal atoms (memory) | not run yet | not run yet | `qec_star.simulation.simulate` |
 
 Bicycle results are for ℓ = 4, m = 7 ([[56, 8, 6]]); surface results for d = 9. The R_Z gate
 uses the paper's teleportation-CNOT errors (10⁻⁷ and 4×10⁻⁶), which we do not simulate.
+
+## Completed memory sweep
+
+Udaya sampled X and Z memory for the [[42,6,6]] bicycle block at two physical error probabilities.
+The entries below give failures per million logical-qubit rounds. Each failed shot counts once if any
+logical readout is wrong. The surface reference uses the team’s distance-7 patch and PyMatching.
+
+| Physical noise | Bicycle X | Surface X | Bicycle Z | Surface Z |
+|---|---:|---:|---:|---:|
+| 0.18% | 7.70 | 17.80 | 5.39 | 15.59 |
+| 0.32% | 158.01 | 175.67 | 163.44 | 153.64 |
+
+At 0.32% the nominal 95% intervals overlap in each basis. At 0.18% both bicycle point estimates
+are lower. Each bicycle configuration stopped after reaching 20 failures, with up to 23 observed
+as parallel batches finished. Matched reliability for the larger [[56,8,6]] STAR block remains open.
+[Counts, intervals and figures](docs/udaya/presentation/memory/README.md) · [Raw bicycle CSV](results/memory/bicycle.csv)
 
 ## Layout
 
@@ -39,7 +54,7 @@ src/qec_star/
   hardware/         noise profiles, timing, scenarios, atom accounting, validation runs
   simulation/       simulate.py: noisy memory sweeps for both codes
 tests/              pytest suite (one file per module)
-results/            raw sweep records (.jsonl), appended and resumed by the `run` commands
+results/            raw sweep records (.jsonl and sinter .csv), appended and resumed by the `run` commands
 docs/               figures and write-ups: magic_states/figures, udaya/
 ```
 
@@ -54,8 +69,8 @@ python -m pytest -q                   # fast suite
 python -m pytest -q -m slow           # brute-force distance checks
 ```
 
-`clifft` simulates the non-Clifford magic-state circuits; `tesseract-decoder` is only needed
-for `hardware validate`.
+`clifft` simulates the non-Clifford magic-state circuits; `tesseract-decoder` is needed
+for Tesseract validation and bicycle memory sampling. The saved results can be plotted without it.
 
 ## Reproduce
 
@@ -67,21 +82,19 @@ for `hardware validate`.
 | Figs. 18-19, RUS gate | `python -m qec_star.magic_states.c4_figures` | seconds |
 | Atom and timing accounting | `python -m qec_star.hardware --logical-count 64` | seconds |
 | Memory curves, surface (proposal Q1) | `python -m qec_star.simulation.simulate run --surface --p ... --out results/memory/surface.csv` | minutes; Elizabeth's run is in `results/memory/surface.csv` (used by the analysis), Adrian's independent check in `results/adrian/` |
-| Memory curves, bicycle (proposal Q1) | `python -m qec_star.simulation.simulate run --bicycle 3x7 --bicycle-decoder tesseract --p 1.8e-3 3.2e-3 --max-errors 20 --workers 12 --out results/memory/bicycle.csv` | hours; see below |
+| Memory curves, bicycle (proposal Q1) | `python -m qec_star.simulation.simulate run --bicycle 3x7 --bicycle-decoder tesseract --p 1.8e-3 3.2e-3 --max-errors 20 --workers 12 --out results/memory/bicycle.csv` | ~8½ hours for the recorded 12-worker run |
 
-Results are already in `results/`, so the `plot` commands work without rerunning.
+To regenerate the combined [memory table](docs/sim/summary.md) and plots from the saved samples:
+
+```sh
+python -m qec_star.simulation.simulate plot results/memory/surface.csv results/memory/bicycle.csv --atoms-p 0.0018 --out docs/sim
+```
 
 ## Open items
 
-- **Memory sweep.** The surface code is done: Elizabeth's run in `results/memory/surface.csv`, which
-  Adrian's independent run in `results/adrian/` agrees with (`results/adrian/README.md`). The bicycle codes need
-  `--bicycle-decoder tesseract` (macOS/Linux; `pip install -e '.[tesseract]'`): BP+OSD (order 10)
-  takes ~40 s per shot for [[42,6,6]] at p = 10⁻³ and ~3 min for [[66,6,8]], against ~1.3 s with
-  Tesseract, and failures there are ~1 in 10⁴ shots. The command above samples p = 1.8×10⁻³ and
-  3.2×10⁻³, where failures are more common; `magic_states/measure.memory_rate` can fit through them
-  to p = 10⁻³, as `simulation/objectives.py` does for surface d = 9 (objectives.py still uses the
-  paper's value for the bicycle chain). Adding `--p 1e-3` measures that point directly but takes
-  much longer. Results save as they come in; rerunning the same command resumes.
+- **Memory at the STAR operating point.** The completed two-noise sweep uses [[42,6,6]].
+  A comparison at matched reliability still needs data for the [[56,8,6]] architecture.
+  The team’s separate fixed-shot pilot covers [[42,6,6]] at p = 0.001. [Pilot measurements](results/udaya/validation_tesseract.jsonl)
 - **Surface C(3)** is 13% above the paper with every decoder, so the gap is in the circuit
   (likely the TMR ladder construction), not the decoder.
 - C(4)-C(7) for the bicycle chain were fitted with BP+OSD; rerunning with `decoder="mle_joint"`

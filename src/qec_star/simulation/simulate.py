@@ -37,13 +37,12 @@ Usage
     python -m qec_star.simulation.simulate run --bicycle 3x7 --bicycle-decoder tesseract \
         --p 1.8e-3 3.2e-3 --max-errors 20 --workers 12 --out results/memory/bicycle.csv
     python -m qec_star.simulation.simulate summary results/memory/surface.csv results/memory/bicycle.csv
-    python -m qec_star.simulation.simulate plot results/memory/surface.csv results/memory/bicycle.csv --out docs/sim
+    python -m qec_star.simulation.simulate plot results/memory/surface.csv results/memory/bicycle.csv --atoms-p 0.0018 --out docs/sim
 
 results/memory/ holds the team's memory results; simulation/objectives.py
-reads results/memory/surface.csv (and still uses the paper's value for the
-bicycle chain). Its rate function, magic_states/measure.memory_rate, uses a p
-only when both bases have at least 20 failures there, and fits A p^b through
-the sampled p values when p = 1e-3 itself was not sampled.
+reports the surface memory comparison at p = 1e-3. The completed [[42,6,6]]
+sweep samples p = 0.0018 and 0.0032. Use the plot command above to compare
+measured X and Z memory rates at shared physical noise levels.
 
 `--surface` and `--bicycle` take optional sizes (`--surface 3 5 7`,
 `--bicycle 3x7 3x11`); without sizes they use the defaults below.

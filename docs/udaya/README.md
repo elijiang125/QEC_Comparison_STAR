@@ -9,10 +9,9 @@ surface-code STAR once hardware overhead and non-uniform noise are considered?
 
 **Where things stand.** The noise model, timing model, scenario registry, resource accounting and
 experiment runner are implemented and tested. The analytic results (footprints, fault budgets,
-timing and break-even) are validated. The sampled results are provisional: a small fixed-shot run
-with the Tesseract decoder gives upper bounds on the logical failure rate, not estimates, and the paper's
-logical error rates are not reproduced. Details are in [RESULTS.md](RESULTS.md) and
-[VALIDATION.md](VALIDATION.md); what is needed from teammates is in [HANDOFF.md](HANDOFF.md).
+timing and break-even) are validated. The fixed-shot validation and the completed Tesseract sweep answer different questions.
+The sweep collected at least 20 failures in each of four [[42,6,6]] configurations at 0.18% and
+0.32% noise. [Final memory results](presentation/memory/README.md) · [Hardware results](RESULTS.md) · [Validation](VALIDATION.md) · [Handoff](HANDOFF.md)
 
 ## Scope
 
