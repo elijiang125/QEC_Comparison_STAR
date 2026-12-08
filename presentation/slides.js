@@ -19,7 +19,7 @@ const references = {
   style:["Dan Hollick. Making Software. Visual and motion reference.","https://www.makingsoftware.com/"],
   surfaceStar:["Surface preparation circuit and initialization sweep","../src/qec_star/magic_states/surface_star.py"],
   integration:["Hardware integration and noise-channel checks","../docs/udaya/INTEGRATION.md"],
-  checkpoint:["Archived Tesseract batches for the displayed checkpoint",checkpoint.source],
+  checkpoint:["Final Tesseract bicycle memory counts",checkpoint.source],
   goals:["Team memory and encoding comparisons","https://github.com/elijiang125/QEC_Comparison_STAR/blob/6ca991ea11c8af533b9170ee24f6dd3b87525be5/docs/elizabeth/goals.md"],
   adrian:["Adrian’s measured surface-memory counts","../docs/adrian/summary.md"]
 };
@@ -87,7 +87,7 @@ section("Adrian","Memory performance",[
  ["syndrome","atlas","How a memory error is measured",
   "Prepare a known logical X or Z state, sample a noisy circuit, and use its syndrome history to predict a correction. Count one failed shot whenever any protected readout disagrees with the prepared value.",
   "Monte Carlo method","Team Sinter pipeline · three rounds per unit of distance","pipeline",
-  "Each shot samples new faults. PyMatching decodes the surface runs. Tesseract, beam 5, decodes the bicycle pilot and checkpoint. The pipeline also supports BP+OSD for bicycle. A memory decoder sees repeated syndrome history. The later fidelity decoder sees terminal readouts from two blocks. Divide the block failure fraction by k logicals and R rounds to report the project’s rare-error normalization."],
+  "Each shot samples new faults. PyMatching decodes the surface runs. Tesseract, beam 5, decodes the bicycle pilot and completed sweep. The pipeline also supports BP+OSD for bicycle. A memory decoder sees repeated syndrome history. The later fidelity decoder sees terminal readouts from two blocks. Divide the block failure fraction by k logicals and R rounds to report the project’s rare-error normalization."],
  ["curves","chart","Surface memory suppresses errors as distance grows",
   "At fixed physical noise, larger patches lower the logical error rate. At d = 7 and p = 0.001, two independent Z-memory runs give <mark>1.37 and 1.32 per million</mark> logical-qubit rounds.",
   "Simulated · Monte Carlo","Elizabeth’s primary surface sweep · Adrian’s independent cross-check","memory",
@@ -96,10 +96,10 @@ section("Adrian","Memory performance",[
   "At p = 0.001 the fixed-shot bicycle pilot saw one X failure and zero Z failures. Both intervals include the corresponding d = 7 surface estimate. The data leave the reliability ranking open.",
   "Simulated · fixed-shot pilot and surface sweep","Udaya’s Tesseract validation · Elizabeth’s PyMatching counts","pilot",
   "All displayed rates are per logical qubit per round. The bicycle pilot held each base at 6,000 shots, k = 6 and R = 18. The surface has k = 1 and R = 21 and uses failure-count stopping, so its Wilson intervals are nominal. The smaller bicycle block has the same nominal distance and data rate as the eight-logical block, but these runs cannot establish its STAR gate reliability."],
- ["sweep","data","What the follow-up bicycle run can resolve",
-  "The follow-up samples the same [[42,6,6]] memory at two higher physical error rates. Read each interval alongside its event count before comparing the two bases.",
-  "Simulated · provisional checkpoint","Team Tesseract sweep · timestamped raw batches","checkpoint",
-  "Each setting requests 20 failures or one million shots. All intervals are nominal two-sided Wilson intervals, normalized by 6 × 18. A stopped or interim run gives limited precision, especially with zero observed events. The linked immutable CSV reproduces this slide while the live run continues. Handoff to Elizabeth: a memory shot tests storage. STAR also needs a source of usable rotation states."]
+ ["sweep","data","How did the bicycle memory compare?",
+  "At 0.18% physical noise the smaller bicycle block had lower X and Z error estimates than surface d = 7. At 0.32% the intervals overlap in both bases.",
+  "Simulated · completed memory sweep","Udaya’s Tesseract sweep · final raw counts","checkpoint",
+  "At 0.18% noise the bicycle and surface estimates per million logical-qubit rounds were 7.70 vs 17.80 in X and 5.39 vs 15.59 in Z. At 0.32% they were 158 vs 176 in X and 163 vs 154 in Z. Each bicycle setting reached its 20-failure target. Parallel batches brought one setting to 23. Divide the block failure fraction by 6 × 18. The failure-count stopping rule makes the Wilson intervals nominal. The tested block has six logicals. Matching reliability for the eight-logical STAR block remains open. Handoff to Elizabeth: beyond storing information, STAR needs a supply of rotation states."]
 ]);
 
 section("Elizabeth","Preparing rotation states",[
@@ -158,7 +158,7 @@ section("Adrian","Conclusion",[
  ["conclusions","data","Does the bicycle-chain code improve STAR?",
   "For the loss-free Ising benchmark, the bicycle register needs 11.5× fewer atoms. Both state fits agree with the paper within counting uncertainty. <u>Matched logical reliability remains open.</u>",
   "Synthesis · component reproduction and conditional system model","Team hardware, preparation, decoder and RUS results · Ismail et al., Fig. 5","resources",
-  "Read the architectural trade-off across the rows. Eight logicals per block buy an 11.5-fold memory saving. Assumed timing cuts the per-round atom-time saving to 5.75-fold. The fitted resource states look promising, but the serial gate takes comparable milliseconds, and the smaller bicycle memory pilot cannot rank the full STAR blocks at matched reliability. This is a component-level numerical reproduction and a conditional end-to-end reconstruction. Our conclusions apply to the loss-free Figure 5 TFIM benchmark. We have not reproduced the heralded-loss or Fermi–Hubbard studies, all logical gates, or a full noisy trajectory. Stop here for questions. The index gives access to backup calculations and the final references page."]
+  "Read the architectural trade-off across the rows. Eight logicals per block buy an 11.5-fold memory saving. Assumed timing cuts the per-round atom-time saving to 5.75-fold. The fitted resource states look promising, but the serial gate takes comparable milliseconds, and the completed memory sweep tested the smaller six-logical bicycle block. Matched reliability for the full STAR blocks remains open. This is a component-level numerical reproduction and a conditional end-to-end reconstruction. Our conclusions apply to the loss-free Figure 5 TFIM benchmark. We have not reproduced the heralded-loss or Fermi–Hubbard studies, all logical gates, or a full noisy trajectory. Stop here for questions. The index gives access to backup calculations and the final references page."]
 ]);
 
 section("Harman","Backup · workload and codes",[
@@ -170,7 +170,7 @@ section("Epameinondas","Backup · code validation",[
 ]);
 section("Adrian","Backup · memory evidence",[
  ["crossCheck","compare","Two independent surface sweeps","At d = 7, p = 0.001 and 21 rounds, the Z-memory runs agree within their nominal uncertainty. Twelve configurations were shared across both sweeps.","Simulated · Monte Carlo","Adrian’s independent run · Elizabeth’s primary sweep","cross","All twelve pairs of 95% intervals overlap. The runs use different sampling seeds and grids. The project retains the two CSVs separately to preserve independence."],
- ["bound","ledger","A zero count still has an upper bound","A two-sided 95% Wilson interval on block failures gives the fixed-shot Z pilot an upper endpoint of 5.92 per million logical-qubit rounds.","Statistical calculation","Team fixed-shot bicycle pilot · Wilson score interval","pilot","The block failure count is zero out of 6,000. First bound the block-level probability, then divide both endpoints by kR = 108. For the surface runs and interim checkpoint the intervals are nominal because sampling uses stopping rules or interim inspection."],
+ ["bound","ledger","A zero count still has an upper bound","A two-sided 95% Wilson interval on block failures gives the fixed-shot Z pilot an upper endpoint of 5.92 per million logical-qubit rounds.","Statistical calculation","Team fixed-shot bicycle pilot · Wilson score interval","pilot","The block failure count is zero out of 6,000. First bound the block-level probability, then divide both endpoints by kR = 108. For the surface runs and the completed bicycle sweep, the intervals are nominal because sampling stops on a failure count."],
  ["costCurve","chart","How many atoms buy lower surface memory error?","At p = 0.001 the filled points use sampled surface X and Z rates. The open d = 9 point extrapolates from higher noise. A corresponding eight-logical bicycle memory value remains unverified.","Simulated · surface memory and extrapolation","Team proposal-goal comparison · p = 0.001","goals","Compare like memory metrics. The 10⁻⁷ in Appendix C.4 describes the logical transversal CNOT and is appropriate only as a gate-model input. Figures 4(a) and 8 distinguish the memory squares from the CNOT stars. We omit the [[56,8,6]] memory point until a matching value and normalization are verified. The [[42,6,6]] fixed-shot comparisons remain on slide 15."],
  ["encoding","chart","How much storage survives ancilla accounting?","Across these code sizes, the number of logical qubits per physical atom includes both data and check ancillas. This differs from the data-only rate k/n on the code comparison slide.","Analytical","Team encoding-efficiency comparison · proposal goal 2","goals","For [[56,8,6]], eight logicals over 112 total atoms gives 0.0714, compared with 8/56 = 0.1429 over data alone. The plotted distance-six bicycle codes coincide at this resolution."]
 ]);
@@ -179,5 +179,5 @@ section("Epameinondas","Backup · estimation and retries",[
  ["retrycost","ledger","Expected cost of repeat-until-success","Level j is reached with probability 2⁻ʲ. A resource with acceptance sⱼ takes 1/sⱼ attempts on average. Weight each level’s preparation and teleportation cost by its chance of being reached.","Analytical · modeled cycle cost","Team RUS calculation · Ismail et al., App. C.4","rus","The ideal infinite sign ladder has expected depth two. The implementation folds free Clifford endpoints, so the cost sum runs over levels requiring injection. This is a conditional gate-time calculation."]
 ]);
 section("All five presenters","Sources",[
- ["references","references","References","The paper, the team’s circuit implementations, measured counts and the assumptions behind the system reconstruction.","Sources","Team reproduction · December 2026","paper","Each slide includes a visible source and a link to the detailed evidence. The immutable bicycle CSV is the exact input to the provisional table."]
+ ["references","references","References","The paper, the team’s circuit implementations, measured counts and the assumptions behind the system reconstruction.","Sources","Team reproduction · December 2026","paper","Each slide includes a visible source and a link to the detailed evidence. The immutable bicycle CSV is the exact input to the final memory table."]
 ]);

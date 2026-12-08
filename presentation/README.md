@@ -29,7 +29,7 @@ On slide 8, compare one and 64 logical qubits. On slide 12, compare the 2× timi
 - The team’s surface circuit and STAR preparation checks are in `ffe4e2f` and `274eb53` (Harman). The hardware integration and validation are in `8dd53a5` and `6baa25a` (Udaya).
 - The injection circuit, workload model and primary surface sweep are in `9e068ac`, `edc3872` and `d2ac475` (Elizabeth). The bicycle code, fidelity estimator, joint decoding and RUS model are in `b1e49d2`, `a1251fb`, `8bfa5cc` and `d04f499` (Epameinondas).
 - The simulation pipeline, Tesseract option and independent surface run are in `c18d7f9`, `aa8b758` and `79df6b4` (Adrian). Slide 14 shows Elizabeth’s primary curves. Slide 32 compares the runs.
-- Slide 16 uses the [archived raw bicycle batches](data/bicycle-20261207T172045-0500.csv) from Udaya’s Mac. The Tesseract beam-5 run uses the merged simulation code at `79df6b4`, three times the distance in rounds, two bases and two physical noise levels. The results are provisional. [checkpoint.js](checkpoint.js) records the exact source commit, checksum, event counts and normalized Wilson intervals. To reproduce the run, use the command below with a fresh output path for independent samples.
+- Slide 16 uses the [archived raw bicycle batches](data/bicycle-20261207T233216-0500.csv) from Udaya’s Mac. The Tesseract beam-5 run uses the merged simulation code at `79df6b4`, three times the distance in rounds, two bases and two physical noise levels. All four settings reached the stopping target. [Memory report on main](https://github.com/elijiang125/QEC_Comparison_STAR/blob/4920c7e1a8aca953cffbf1fb2e2edda727380e88/docs/udaya/presentation/memory/README.md) [checkpoint.js](checkpoint.js) records the exact source commit, checksum, event counts and normalized Wilson intervals. To reproduce the run, use the command below with a fresh output path for independent samples.
 
 ```sh
 python -m qec_star.simulation.simulate run --bicycle 3x7 --bicycle-decoder tesseract --p 1.8e-3 3.2e-3 --max-errors 20 --workers 12 --out new-bicycle.csv
@@ -39,7 +39,7 @@ Slide 22 plots joint-MLE shot counts at five angles from [the decoder sweep](../
 
 ## Rebuild
 
-Edit [slide text and sources](slides.js), [figures](figures.js) and [TeX equations](equations.txt). The refresh reads the most recent timestamped, committed CSV in `presentation/data/`. To publish a newer checkpoint, save complete CSV records with the same timestamp convention and commit the file first so the citation resolves to immutable data. The original run continues writing to its own output path.
+Edit [slide text and sources](slides.js), [figures](figures.js) and [TeX equations](equations.txt). The refresh reads the most recent timestamped, committed CSV in `presentation/data/`. To publish a newer checkpoint, save complete CSV records with the same timestamp convention and commit the file first so the citation resolves to immutable data. The final archived CSV matches the completed run on main byte for byte.
 
 ```sh
 .venv/bin/python presentation/render_math.py
