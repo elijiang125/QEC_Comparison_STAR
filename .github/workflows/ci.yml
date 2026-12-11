@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
           cache: pip
@@ -28,7 +28,7 @@ jobs:
           python -m pip install -c constraints-py312.txt -e '.[all]'
           python -m pip check
       - name: Run all tests, including slow checks
-        run: python -m pytest -q -o addopts=''
+        run: python -m pytest -q -rs -o addopts=''
       - name: Rebuild memory figures from the published samples
         run: |
           python -m qec_star.simulation.simulate plot results/memory/surface.csv results/memory/bicycle.csv --atoms-p 0.0018 --out build/memory
