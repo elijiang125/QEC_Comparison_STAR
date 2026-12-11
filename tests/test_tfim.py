@@ -126,8 +126,11 @@ def test_angles_sit_in_the_trotter_band(paper):
     assert paper.mean_angle() == pytest.approx(2 * T_PAPER / 73, rel=0.01)
 
 def test_layer_counts(paper):
-    assert paper.rz_layers == 73 + 74
-    assert paper.cnot_layers == 2 * 73
+    # A layer can couple at most 32 disjoint pairs on the 64-site lattice.
+    # Covering all 128 bonds takes four matchings per Trotter step.
+    assert paper.zz_sublayers == 4
+    assert paper.rz_layers == 4 * 73 + 74
+    assert paper.cnot_layers == 2 * 4 * 73
     assert paper.h_layers == 2 * 74
     assert paper.shift_layers == 2 * 73
 
