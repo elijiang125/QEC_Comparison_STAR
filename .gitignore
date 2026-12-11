@@ -9,3 +9,9 @@ venv/
 # Secrets and rendered video output
 .env
 videos/media/
+
+# Local builds and independent simulation runs
+/build/
+/dist/
+/runs/
+.pytest_cache/

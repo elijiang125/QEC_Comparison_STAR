@@ -5,9 +5,17 @@ build-backend = "hatchling.build"
 [project]
 name = "qec_star"
 version = "0.1.0"
-description = "Surface code vs bicycle-chain qLDPC codes on the STAR architecture (replicating arXiv:2606.25011)."
+description = "Research code and reproducible simulations comparing surface and bicycle-chain qLDPC codes for neutral-atom STAR quantum simulation."
+readme = "README.md"
+keywords = ["quantum-error-correction", "qldpc", "surface-code", "neutral-atoms", "quantum-simulation", "python"]
 requires-python = ">=3.12"
 dependencies = ["numpy", "scipy", "stim", "sinter", "ldpc", "pymatching"]
+
+[project.urls]
+Homepage = "https://app.udsy.com/building-star/"
+Repository = "https://github.com/elijiang125/QEC_Comparison_STAR"
+Issues = "https://github.com/elijiang125/QEC_Comparison_STAR/issues"
+Paper = "https://arxiv.org/abs/2606.25011"
 
 [project.optional-dependencies]
 dev = ["pytest"]

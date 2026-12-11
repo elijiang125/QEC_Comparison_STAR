@@ -8,6 +8,7 @@ p = 1e-3). Fig. 19 is the RUS model of rus.py, with our fits (solid: joint-MLE
 C(1), C(3) and simulated p_init) and the paper's fits (thin dashed). Writes
 fig18.png, fig19.png and rus_summary.md to docs/magic_states/figures/.
 """
+import argparse
 import math
 from pathlib import Path
 
@@ -113,10 +114,6 @@ def plot(figures: Path = FIGURES) -> None:
     plt.close(fig)
 
     # summary
-    def row(codes, key, t):
-        e = rus.expected_cost(codes[key], t)
-        return f"{e['error']:.2e} | {e['error'] / (t * rus.P0):.2f} | {e['cycles']:.1f}"
-
     out = ["# Appendix C.4: RUS gate, surface d = 9 vs bicycle chain d = 6 (p = 10⁻³)", "",
            "Model: `qec_star.magic_states.rus` (exact expectation over the ladder; the stochastic samples on",
            "Fig. 19 agree). Teleportation CNOT errors are the paper's (10⁻⁷ bicycle, 4×10⁻⁶ surface; S = 10⁻⁶);",
@@ -127,12 +124,17 @@ def plot(figures: Path = FIGURES) -> None:
             c = codes[key]
             out.append(f"| {c.name} | {tag} | {c.C[1]:.2f} | {c.C[3]:.2f} | {c.p_init(rus.P0):.3f} | "
                        f"{c.cycles_per_attempt} |")
-    out += ["", "## Per-R_Z cost (error | α = error / (θ p) | expected SE cycles)", "",
-            "| θ (rad) | bicycle, ours | bicycle, paper fits | surface, ours | surface, paper fits |",
-            "|---|---|---|---|---|"]
-    for t in (1e-3, 1e-2, 1e-1, 1.0):
-        out.append(f"| {t:g} | {row(ours, 'bicycle', t)} | {row(paper, 'bicycle', t)} | "
-                   f"{row(ours, 'surface', t)} | {row(paper, 'surface', t)} |")
+    out += ["", "## Cost per logical Z rotation", "",
+            "α is the rotation error divided by θp. Cycles include preparation and teleportation.", "",
+            "| θ (rad) | Code | Fit | Error | α | Expected syndrome cycles |",
+            "|---:|---|---|---:|---:|---:|"]
+    for theta in (1e-3, 1e-2, 1e-1, 1.0):
+        for key in ("bicycle", "surface"):
+            for label, codes in (("Team", ours), ("Paper", paper)):
+                estimate = rus.expected_cost(codes[key], theta)
+                error = estimate["error"]
+                out.append(f"| {theta:g} | {key} | {label} | {error:.2e} | "
+                           f"{error / (theta * rus.P0):.2f} | {estimate['cycles']:.1f} |")
     floor = {k: rus.expected_cost(ours[k], 1e-7)["error"] for k in ("bicycle", "surface")}
     out += ["", f"Paper (Fig. 4): α ≈ 3.1 (bicycle) and 3.8 (surface) in the Trotter regime θ ~ 10⁻².",
             f"Floors as θ → 0: bicycle {floor['bicycle']:.1e}, surface {floor['surface']:.1e} "
@@ -145,4 +147,6 @@ def plot(figures: Path = FIGURES) -> None:
 
 
 if __name__ == "__main__":
-    plot()
+    parser = argparse.ArgumentParser(description="Rebuild the rotation-cost figures and table.")
+    parser.add_argument("--out", type=Path, default=FIGURES, help="output directory")
+    plot(parser.parse_args().out)

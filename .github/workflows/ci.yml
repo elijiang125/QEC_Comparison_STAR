@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            constraints-py312.txt
+      - name: Install research and test dependencies
+        run: |
+          python -m pip install -c constraints-py312.txt -e '.[all]'
+          python -m pip check
+      - name: Run all tests, including slow checks
+        run: python -m pytest -q -o addopts=''
+      - name: Rebuild memory figures from the published samples
+        run: |
+          python -m qec_star.simulation.simulate plot results/memory/surface.csv results/memory/bicycle.csv --atoms-p 0.0018 --out build/memory
+          diff docs/sim/summary.md build/memory/summary.md
+          test -s build/memory/curves.png && test -s build/memory/error_vs_qubits.png
+      - name: Build distributions and verify the installed wheel
+        run: |
+          python -m pip install build
+          python -m build
+          python -m pip install --no-deps --force-reinstall dist/*.whl
+          cd "$RUNNER_TEMP"
+          python -m qec_star.hardware memory --logical-count 64
